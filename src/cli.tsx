@@ -9,7 +9,8 @@ import { useXMTP } from "./hooks/useXMTP.js";
 import { useKeyboard } from "./hooks/useKeyboard.js";
 import { useStore } from "./store/state.js";
 
-const RED = "#fc4c34";
+const DIM_GREY = "#666666";
+const LIGHT_GREY = "#888888";
 
 // ============================================================================
 // Help Display
@@ -343,14 +344,14 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
     return (
       <Box flexDirection="column" padding={2}>
         <Box marginBottom={1}>
-          <Text color={RED} bold>
+          <Text color={LIGHT_GREY} bold>
             🔄 Initializing XMTP Client...
           </Text>
         </Box>
         {agent && (
           <Box flexDirection="column" marginLeft={2}>
-            <Text dimColor>✓ Agent initialized</Text>
-            <Text dimColor>
+            <Text color={DIM_GREY}>✓ Agent initialized</Text>
+            <Text color={DIM_GREY}>
               Address: {address.slice(0, 10)}...{address.slice(-8)}
             </Text>
           </Box>
