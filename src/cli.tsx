@@ -1,413 +1,64 @@
 import "dotenv/config";
-import React, { useState, useEffect, useRef } from "react";
-import { render, Box, Text, useApp } from "ink";
-import TextInput from "ink-text-input";
-import {
-  Agent,
-  IdentifierKind,
-  type Conversation,
-  type DecodedMessage,
-  type XmtpEnv,
-  type Group,
-  type Dm,
-} from "@xmtp/agent-sdk";
-import { getRandomValues } from "node:crypto";
-import { Client } from "@xmtp/node-sdk";
-import { getTestUrl } from "@xmtp/agent-sdk/debug";
-import { createSigner, createUser } from "@xmtp/agent-sdk/user";
-import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
-import { fromString, toString } from "uint8arrays";
+import React, { useState, useEffect } from "react";
+import { render, Box, Text, useApp, useInput } from "ink";
+import type { XmtpEnv } from "@xmtp/agent-sdk";
+import { privateKeyToAddress } from "viem/accounts";
+import { Layout } from "./components/Layout.js";
+import type { Command } from "./components/CommandPalette.js";
+import { CommandSuggestion } from "./components/CommandSuggestions.js";
+import { useXMTP } from "./hooks/useXMTP.js";
+import { useKeyboard } from "./hooks/useKeyboard.js";
+import { useStore } from "./store/state.js";
 
+const RED = "#fc4c34";
+
+// ============================================================================
+// Help Display
+// ============================================================================
 function showHelp(): void {
   console.log(`
-XMTP CLI Chat Interface
+XMTP CLI Chat Interface v2.0
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Chat with your XMTP conversations directly from the terminal.
 
 USAGE:
-  yarn chat [options]
+  yarn dev [options]
 
 OPTIONS:
   --agent <address...>   Connect to agent(s) by Ethereum address or inbox ID
                         Single address: creates/opens a DM
                         Multiple addresses: creates a group chat
-                        [auto-detected in dev environment if not provided]
   -h, --help            Show this help message
 
-IN-CHAT COMMANDS:
-  /list                  List all your conversations with numbers
-  /chat <number>         Switch to a different conversation
-  /back                  Return to conversation list
-  /exit                  Quit the application
+KEYBINDINGS:
+  Cmd+B (macOS) / Ctrl+B  Toggle sidebar
+  Cmd+K (macOS) / Ctrl+K  Open command palette
+  Ctrl+N/P              Next/previous conversation
+  ↑↓                    Navigate conversations
+  Enter                 Open selected conversation / Send message
+  Esc                   Go back to main screen / Cancel input
+  Ctrl+C                Quit
+
+COMMANDS:
+  /back              Return to main conversation list
+  /list              Toggle sidebar visibility
+  /chat <n>          Switch to conversation number
+  /new <address>     Create new conversation with address
+  /refresh           Refresh inbox and update conversations
+  /exit, /quit       Exit application
 
 EXAMPLES:
-  yarn chat
-  yarn chat --agent 0x7c40611372d354799d138542e77243c284e460b2
-  yarn chat --agent 0x7c40611372d354799d138542e77243c284e460b2 0x1234567890abcdef1234567890abcdef12345678
-  yarn chat --agent 1180478fde9f6dfd4559c25f99f1a3f1505e1ad36b9c3a4dd3d5afb68c419179
+  yarn dev
+  yarn dev --agent 0x7c40611372d354799d138542e77243c284e460b2
+  yarn dev --agent 0x... 0x... (creates group)
 
 ENVIRONMENT VARIABLES:
-  XMTP_ENV                       Default environment
-  XMTP_CLIENT_WALLET_KEY         Wallet private key (required)
-  XMTP_CLIENT_DB_ENCRYPTION_KEY  Database encryption key (required)
+  XMTP_ENV                       Default environment (dev/production)
+  XMTP_CLIENT_WALLET_KEY         Wallet private key
+  XMTP_CLIENT_DB_ENCRYPTION_KEY  Database encryption key
 `);
 }
-
-// Red color - matching the original theme (rgb: 252, 76, 52)
-const RED = "#fc4c34";
-// Standard red for errors
-const ERROR_RED = "#fc4c34";
-
-// ============================================================================
-// Types
-// ============================================================================
-interface FormattedMessage {
-  timestamp: string;
-  sender: string;
-  content: string;
-  isFromSelf: boolean;
-}
-
-// ============================================================================
-// Utility Functions
-// ============================================================================
-const isGroup = (conversation: Conversation): conversation is Group => {
-  return conversation.constructor.name === "Group";
-};
-
-const isDm = (conversation: Conversation): conversation is Dm => {
-  return conversation.constructor.name === "Dm";
-};
-
-const isEthAddress = (identifier: string): boolean => {
-  return identifier.startsWith("0x") && identifier.length === 42;
-};
-
-const handleError = (
-  error: unknown,
-  setError: (msg: string) => void,
-  context: string,
-  clearAfter?: number,
-): void => {
-  const err = error as Error;
-  setError(`${context}: ${err.message}`);
-
-  // Auto-clear error after specified time (default 5 seconds)
-  if (clearAfter) {
-    setTimeout(() => {
-      setError("");
-    }, clearAfter);
-  }
-};
-
-// ============================================================================
-// Reusable UI Components
-// ============================================================================
-interface StatusBoxProps {
-  children: React.ReactNode;
-  color?: string;
-  borderColor?: string;
-}
-
-const StatusBox: React.FC<StatusBoxProps> = ({
-  children,
-  color = ERROR_RED,
-  borderColor = ERROR_RED,
-}) => (
-  <Box flexDirection="column">
-    <Box borderStyle="round" borderColor={borderColor} padding={1}>
-      <Text color={color}>{children}</Text>
-    </Box>
-  </Box>
-);
-
-interface InfoTextProps {
-  children: React.ReactNode;
-  marginTop?: number;
-}
-
-const InfoText: React.FC<InfoTextProps> = ({ children, marginTop = 1 }) => (
-  <Box flexDirection="column" marginTop={marginTop}>
-    <Text dimColor>{children}</Text>
-  </Box>
-);
-
-// ============================================================================
-// Header Component
-// ============================================================================
-interface HeaderProps {
-  conversation: Conversation | null;
-  env: XmtpEnv;
-  url: string;
-  conversations: number;
-  installations: number;
-  address: string;
-  inboxId: string;
-  peerAddress: string;
-}
-
-const Header: React.FC<HeaderProps> = ({
-  conversation,
-  conversations,
-  env,
-  url,
-  installations,
-  address,
-  inboxId,
-  peerAddress,
-}) => {
-  const logoLines = [
-    " ██╗  ██╗███╗   ███╗████████╗██████╗ ",
-    " ╚██╗██╔╝████╗ ████║╚══██╔══╝██╔══██╗",
-    "  ╚███╔╝ ██╔████╔██║   ██║   ██████╔╝",
-    "  ██╔██╗ ██║╚██╔╝██║   ██║   ██╔═══╝ ",
-    " ██╔╝ ██╗██║ ╚═╝ ██║   ██║   ██║     ",
-    " ╚═╝  ╚═╝╚═╝     ╚═╝   ╚═╝   ╚═╝     ",
-  ];
-
-  if (!conversation) {
-    // Show initialization header
-    return (
-      <Box flexDirection="column" marginBottom={0}>
-        <Box paddingX={2} paddingY={1} flexDirection="row">
-          <Box flexDirection="column">
-            {logoLines.map((line, i) => (
-              <Box key={i}>
-                <Text color={RED}>{line}</Text>
-              </Box>
-            ))}
-          </Box>
-          <Box flexDirection="column" marginLeft={2}>
-            <Text dimColor>
-              InboxId: <Text color={RED}>{inboxId.slice(0, 36)}...</Text>
-            </Text>
-            <Text dimColor>
-              Address: <Text color={RED}>{address}</Text>
-            </Text>
-            <Text dimColor>
-              Conversations: <Text color={RED}>{conversations}</Text>
-            </Text>
-            <Text dimColor>
-              Installations: <Text color={RED}>{installations}</Text>
-            </Text>
-            <Text dimColor>
-              Network: <Text color={RED}>{env}</Text>
-            </Text>
-            <Text dimColor>
-              URL: <Text color={RED}>{url.slice(0, 30)}...</Text>
-            </Text>
-          </Box>
-        </Box>
-      </Box>
-    );
-  }
-
-  return (
-    <Box flexDirection="column">
-      <Box paddingX={1} paddingY={0}>
-        {isGroup(conversation) ? (
-          <Text bold color={RED} inverse>
-            {" "}
-            GROUP: {conversation.name || "Unnamed Group"}{" "}
-          </Text>
-        ) : (
-          <Text bold color={RED} inverse>
-            {" "}
-            DM:{" "}
-            {peerAddress ||
-              (conversation as Dm).peerInboxId.slice(0, 16) + "..."}{" "}
-          </Text>
-        )}
-      </Box>
-      <InfoText marginTop={1}>Commands: /list • /back • /exit</InfoText>
-    </Box>
-  );
-};
-
-// ============================================================================
-// Messages Component
-// ============================================================================
-interface MessagesProps {
-  messages: FormattedMessage[];
-  height: number;
-}
-
-const Messages: React.FC<MessagesProps> = ({ messages, height }) => {
-  // Show last N messages that fit in the height
-  const visibleMessages = messages.slice(-height);
-
-  // Helper function to format long text with proper indentation
-  const formatLongText = (text: string, prefix: string) => {
-    const lines = text.split("\n");
-    if (lines.length === 1) {
-      return text;
-    }
-
-    // For multi-line content, indent continuation lines
-    return lines
-      .map((line, index) => {
-        if (index === 0) return line;
-        // Add indentation to match the prefix length
-        const indent = " ".repeat(prefix.length);
-        return `${indent}${line}`;
-      })
-      .join("\n");
-  };
-
-  return (
-    <Box flexDirection="column" marginY={1}>
-      {visibleMessages.length === 0 ? (
-        <Text dimColor>No messages yet...</Text>
-      ) : (
-        visibleMessages.map((msg, index) => {
-          const prefix = `[${msg.timestamp}] ${msg.sender}: `;
-          const formattedContent = formatLongText(msg.content, prefix);
-
-          return (
-            <Box key={index} flexDirection="column">
-              <Text>
-                <Text dimColor>[{msg.timestamp}] </Text>
-                <Text bold color={RED}>
-                  {msg.sender}:
-                </Text>
-                <Text> {formattedContent}</Text>
-              </Text>
-            </Box>
-          );
-        })
-      )}
-    </Box>
-  );
-};
-
-// ============================================================================
-// Input Component
-// ============================================================================
-interface InputBoxProps {
-  value: string;
-  onChange: (value: string) => void;
-  onSubmit: (value: string) => void;
-  placeholder?: string;
-}
-
-const InputBox: React.FC<InputBoxProps> = ({
-  value,
-  onChange,
-  onSubmit,
-  placeholder = "Send a message to the agent",
-}) => {
-  return (
-    <Box flexDirection="column" marginTop={1}>
-      <Box borderStyle="round" borderColor="gray" paddingX={1}>
-        <TextInput
-          value={value}
-          onChange={onChange}
-          onSubmit={onSubmit}
-          placeholder={placeholder}
-          showCursor={true}
-        />
-      </Box>
-    </Box>
-  );
-};
-
-// ============================================================================
-// Conversation List Component
-// ============================================================================
-interface ConversationListProps {
-  conversations: Conversation[];
-  currentConversationId: string | null;
-}
-const getEthereumAddress = async (
-  conversation: Conversation,
-): Promise<string | null> => {
-  const members = await conversation.members();
-
-  for (const member of members) {
-    // Get Ethereum address
-    const ethIdentifier = member.accountIdentifiers.find(
-      (id) => id.identifierKind === IdentifierKind.Ethereum,
-    );
-
-    if (ethIdentifier) {
-      return ethIdentifier.identifier;
-    }
-  }
-  return null;
-};
-const ConversationList: React.FC<ConversationListProps> = ({
-  conversations,
-  currentConversationId,
-}) => {
-  const [addressMap, setAddressMap] = React.useState<Record<string, string>>(
-    {},
-  );
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    const loadAddresses = async () => {
-      const newAddressMap: Record<string, string> = {};
-
-      for (const conv of conversations) {
-        if (!isGroup(conv)) {
-          const address = await getEthereumAddress(conv);
-          if (address) {
-            newAddressMap[conv.id] = address;
-          }
-        }
-      }
-
-      setAddressMap(newAddressMap);
-      setLoading(false);
-    };
-
-    loadAddresses();
-  }, [conversations]);
-
-  return (
-    <Box flexDirection="column" marginY={1}>
-      <Text dimColor>Your conversations</Text>
-      <Box marginTop={1} flexDirection="column">
-        {conversations.length === 0 ? (
-          <Text color={RED}>No conversations found</Text>
-        ) : loading ? (
-          <Text color={RED}>Loading conversations...</Text>
-        ) : (
-          conversations.map((conv, index) => {
-            const isCurrent = conv.id === currentConversationId;
-            const label = isCurrent ? "●" : " ";
-
-            if (isGroup(conv)) {
-              return (
-                <Box key={index}>
-                  <Text color={RED}>{label}</Text>
-                  <Text bold> {index + 1}.</Text>
-                  <Text color={RED}> [GROUP]</Text>
-                  <Text> {conv.name || "Unnamed"}</Text>
-                </Box>
-              );
-            } else {
-              const peerShort = addressMap[conv.id];
-              if (peerShort) {
-                return (
-                  <Box key={index}>
-                    <Text color={RED}>{label}</Text>
-                    <Text bold> {index + 1}.</Text>
-                    <Text color={RED}> [DM]</Text>
-                    <Text> {peerShort}</Text>
-                  </Box>
-                );
-              }
-            }
-          })
-        )}
-      </Box>
-      <InfoText marginTop={1}>
-        Use /chat &lt;number&gt; to switch conversations
-      </InfoText>
-    </Box>
-  );
-};
 
 // ============================================================================
 // Main App Component
@@ -419,368 +70,383 @@ interface AppProps {
 
 const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   const { exit } = useApp();
-  const [agent, setAgent] = useState<Agent | null>(null);
-  const [address, setAddress] = useState<string>("");
-  const [url, setUrl] = useState<string>("");
-  const [installations, setInstallations] = useState<number>(0);
-  const [inboxId, setInboxId] = useState<string>("");
-  const [currentConversation, setCurrentConversation] =
-    useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<FormattedMessage[]>([]);
-  const [inputValue, setInputValue] = useState("");
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [showConversationList, setShowConversationList] = useState(false);
-  const [error, setError] = useState<string>("");
-  const [errorTimeout, setErrorTimeout] = useState<NodeJS.Timeout | null>(null);
-  const [loadingStatus, setLoadingStatus] = useState<string>(
-    "Initializing XMTP cli client...",
-  );
-  const [peerAddress, setPeerAddress] = useState<string>("");
+  
+  // Global state
+  const {
+    showSidebar,
+    showCommandPalette,
+    toggleCommandPalette,
+    setCommandMode,
+    selectedConversationIndex,
+    conversations: storeConversations,
+    setConversations,
+    statusMessage,
+    setStatusMessage,
+  } = useStore();
 
-  // Function to set error with auto-clear
+  // Local state
+  const [inputValue, setInputValue] = useState("");
+  const [error, setError] = useState("");
+  const [errorTimeout, setErrorTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [isInputActive, setIsInputActive] = useState(false);
+  
+  // Command suggestions state
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
+  
+  
+  // Handle suggestion navigation
+  const handleSuggestionNavigation = (direction: 'up' | 'down') => {
+    if (!showSuggestions || suggestions.length === 0) return;
+    
+    if (direction === 'up') {
+      setSelectedSuggestionIndex(prev => 
+        prev > 0 ? prev - 1 : suggestions.length - 1
+      );
+    } else {
+      setSelectedSuggestionIndex(prev => 
+        prev < suggestions.length - 1 ? prev + 1 : 0
+      );
+    }
+  };
+  
+  // Handle suggestion selection
+  const handleSuggestionSelect = (suggestion: CommandSuggestion) => {
+    // Find the corresponding command
+    const command = commands.find(cmd => cmd.id === suggestion.id);
+    if (command) {
+      setInputValue(`/${command.name.toLowerCase().replace(/\s+/g, '-')}`);
+      setShowSuggestions(false);
+      setSelectedSuggestionIndex(0);
+    }
+  };
+  
+  // Handle input change with suggestions
+  const handleInputChange = (value: string) => {
+    setInputValue(value);
+    
+    // Show suggestions when user types "/"
+    if (value.startsWith("/")) {
+      setShowSuggestions(true);
+      setSelectedSuggestionIndex(0);
+    } else {
+      setShowSuggestions(false);
+      setSelectedSuggestionIndex(0);
+    }
+  };
+  
+  // Custom keyboard handler for suggestions
+  useInput((input, key) => {
+    if (!isInputActive || !showSuggestions) return;
+    
+    // Handle arrow keys for suggestion navigation
+    if (key.upArrow) {
+      handleSuggestionNavigation('up');
+      return;
+    }
+    
+    if (key.downArrow) {
+      handleSuggestionNavigation('down');
+      return;
+    }
+    
+    // Handle tab for suggestion completion
+    if (key.tab && suggestions.length > 0) {
+      const selectedSuggestion = suggestions[selectedSuggestionIndex];
+      if (selectedSuggestion) {
+        handleSuggestionSelect(selectedSuggestion);
+      }
+      return;
+    }
+    
+    // Handle enter to execute selected suggestion
+    if (key.return && suggestions.length > 0) {
+      const selectedSuggestion = suggestions[selectedSuggestionIndex];
+      if (selectedSuggestion) {
+        // Find the corresponding command and execute it
+        const command = commands.find(cmd => cmd.id === selectedSuggestion.id);
+        if (command) {
+          setInputValue(`/${command.name.toLowerCase().replace(/\s+/g, '-')}`);
+          setShowSuggestions(false);
+          setSelectedSuggestionIndex(0);
+          // Execute the command immediately
+          command.action();
+        }
+      }
+      return;
+    }
+  }, { isActive: isInputActive && showSuggestions });
+
+  // XMTP hook
+  const {
+    agent,
+    address,
+    conversations,
+    currentConversation,
+    messages,
+    isLoading,
+    error: xmtpError,
+    setCurrentConversationById,
+    sendMessage,
+    findOrCreateConversation,
+    refreshConversations,
+  } = useXMTP({
+    env,
+    agentIdentifiers,
+    onError: (err) => setErrorWithTimeout(err),
+    onStatusChange: (status) => {
+      if (status) {
+        // Show loading status
+      }
+    },
+  });
+
+  // Update store when conversations change
+  useEffect(() => {
+    setConversations(conversations);
+  }, [conversations, setConversations]);
+
+  // Auto-clear errors
   const setErrorWithTimeout = (message: string, timeoutMs = 5000) => {
     setError(message);
-    if (errorTimeout) {
-      clearTimeout(errorTimeout);
-    }
+    if (errorTimeout) clearTimeout(errorTimeout);
     const timeout = setTimeout(() => {
       setError("");
       setErrorTimeout(null);
     }, timeoutMs);
     setErrorTimeout(timeout);
   };
-  const streamRef = useRef<AsyncIterable<DecodedMessage> | null>(null);
-  const isStreamingRef = useRef(false);
 
-  // Initialize agent
-  useEffect(() => {
-    const initAgent = async () => {
-      setLoadingStatus("Initializing XMTP cli client...");
-
-      let walletKey = process.env.XMTP_CLIENT_WALLET_KEY;
-      let dbEncryptionKey = process.env.XMTP_CLIENT_DB_ENCRYPTION_KEY;
-
-      if (!walletKey || !dbEncryptionKey) {
-        walletKey = generatePrivateKey();
-        dbEncryptionKey = toString(getRandomValues(new Uint8Array(32)), "hex");
-      }
-
-      const user = createUser(walletKey as `0x${string}`);
-      const signer = createSigner(user);
-
-      // Convert hex string to Uint8Array for dbEncryptionKey
-      const encryptionKeyBytes = fromString(dbEncryptionKey, "hex");
-
-      const newAgent = await Agent.create(signer, {
-        env,
-        dbEncryptionKey: encryptionKeyBytes,
-        dbPath: (inboxId) => "." + `/cli-${env}-${inboxId.slice(0, 8)}.db3`,
-      });
-
-      setAgent(newAgent);
-      setAddress(newAgent.address || "");
-      setInboxId(newAgent.client.inboxId);
-      setUrl(getTestUrl(newAgent.client) || "");
-
-      const finalInboxState = await Client.inboxStateFromInboxIds(
-        [newAgent.client.inboxId],
-        env,
-      );
-      setInstallations(finalInboxState[0].installations.length);
-
-      setLoadingStatus("Syncing conversations...");
-      // Sync conversations
-      await newAgent.client.conversations.sync();
-      const convList = await newAgent.client.conversations.list();
-      setConversations(convList);
-
-      // If agent identifiers provided, create/find conversation
-      if (agentIdentifiers && agentIdentifiers.length > 0) {
-        setLoadingStatus("Connecting to agent...");
-        const conv = await findOrCreateConversation(newAgent, agentIdentifiers);
-        if (conv) {
-          setLoadingStatus("Loading messages...");
-          setCurrentConversation(conv);
-
-          // Fetch peer address for DMs
-          if (!isGroup(conv)) {
-            const address = await getEthereumAddress(conv);
-            setPeerAddress(address || "");
-          } else {
-            setPeerAddress("");
-          }
-
-          await loadMessages(conv, newAgent);
-          await startMessageStream(conv, newAgent);
-        }
-      }
-
-      setLoadingStatus("");
-    };
-
-    initAgent().catch((err) => {
-      handleError(err, setError, "Failed to initialize");
-      setLoadingStatus("");
-    });
-  }, []);
-
-  // Find or create conversation
-  const findOrCreateConversation = async (
-    agentInstance: Agent,
-    identifiers: string[],
-  ): Promise<Conversation | null> => {
-    const client = agentInstance.client;
-    const groupOptions = {
-      groupName: "CLI Group Chat",
-      groupDescription: "Group created from CLI",
-    };
-
-    try {
-      if (identifiers.length > 1) {
-        // Create group
-        const allEthAddresses = identifiers.every(isEthAddress);
-
-        if (allEthAddresses) {
-          const memberIdentifiers = identifiers.map((id) => ({
-            identifier: id,
-            identifierKind: IdentifierKind.Ethereum,
-          }));
-          return await client.conversations.newGroupWithIdentifiers(
-            memberIdentifiers,
-            groupOptions,
-          );
-        }
-
-        return await client.conversations.newGroup(identifiers, groupOptions);
-      }
-
-      // Create/find DM
-      const identifier = identifiers[0];
-
-      // Try to find existing conversation
-      await client.conversations.sync();
-      const convs = await client.conversations.list();
-
-      for (const conv of convs) {
-        if (!isDm(conv)) continue;
-
-        if (conv.peerInboxId.toLowerCase() === identifier.toLowerCase()) {
-          return conv;
-        }
-
-        if (isEthAddress(identifier)) {
-          const members = await conv.members();
-          const foundMember = members.find((member) => {
-            const ethId = member.accountIdentifiers.find(
-              (id) => id.identifierKind === IdentifierKind.Ethereum,
-            );
-            return ethId?.identifier.toLowerCase() === identifier.toLowerCase();
-          });
-
-          if (foundMember) return conv;
-        }
-      }
-
-      // Create new DM
-      return isEthAddress(identifier)
-        ? await client.conversations.newDmWithIdentifier({
-            identifier,
-            identifierKind: IdentifierKind.Ethereum,
-          })
-        : await client.conversations.newDm(identifier);
-    } catch (err: unknown) {
-      handleError(err, setError, "Failed to create conversation");
-      return null;
-    }
-  };
-
-  // Load messages
-  const loadMessages = async (conv: Conversation, agentInstance: Agent) => {
-    await conv.sync();
-    const msgs = await conv.messages();
-    const formatted = msgs
-      .slice(-50)
-      .map((msg) => formatMessage(msg, agentInstance));
-    setMessages(formatted);
-  };
-
-  // Format message
-  const formatMessage = (
-    message: DecodedMessage,
-    agentInstance: Agent,
-  ): FormattedMessage => {
-    const timestamp = message.sentAt.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    const isFromSelf = message.senderInboxId === agentInstance.client.inboxId;
-    const sender = isFromSelf
-      ? "You"
-      : agentInstance.address?.slice(0, 4) +
-        "..." +
-        agentInstance.address?.slice(-4);
-
-    let content: string;
-    if (typeof message.content === "string") {
-      content = message.content;
-    } else {
-      // Try to format JSON nicely, fallback to compact if it fails
-      try {
-        content = JSON.stringify(message.content, null, 2);
-      } catch {
-        content = JSON.stringify(message.content);
-      }
-    }
-
-    return { timestamp, sender, content, isFromSelf };
-  };
-
-  // Start message stream
-  const startMessageStream = async (
-    conv: Conversation,
-    agentInstance: Agent,
-  ) => {
-    if (isStreamingRef.current) return;
-
-    isStreamingRef.current = true;
-    const client = agentInstance.client;
-
-    try {
-      streamRef.current = await client.conversations.streamAllMessages();
-
-      (async () => {
-        if (!streamRef.current) return;
-
-        for await (const message of streamRef.current) {
-          if (message.conversationId !== conv.id) continue;
-
-          const formatted = formatMessage(message, agentInstance);
-          setMessages((prev) => [...prev, formatted]);
-        }
-      })().catch((err) => {
-        handleError(err, setError, "Stream error");
-        isStreamingRef.current = false;
-      });
-    } catch (err: unknown) {
-      handleError(err, setError, "Failed to start stream");
-      isStreamingRef.current = false;
-    }
-  };
-
-  // Command handlers
-  const commands = {
-    "/exit": () => exit(),
-    "/back": () => {
-      setCurrentConversation(null);
-      setPeerAddress("");
-      setMessages([]);
-      setShowConversationList(false);
+  // Commands
+  const commands: Command[] = [
+    {
+      id: "toggle-sidebar",
+      name: "Toggle Sidebar",
+      description: "Show/hide the conversation list",
+      shortcut: "Cmd+B (macOS) / Ctrl+B",
+      action: () => useStore.getState().toggleSidebar(),
     },
-    "/list": () => setShowConversationList((prev) => !prev),
+    {
+      id: "next-conversation",
+      name: "Next Conversation",
+      description: "Switch to the next conversation",
+      shortcut: "Ctrl+N",
+      action: () => useStore.getState().nextConversation(),
+    },
+    {
+      id: "prev-conversation",
+      name: "Previous Conversation",
+      description: "Switch to the previous conversation",
+      shortcut: "Ctrl+P",
+      action: () => useStore.getState().prevConversation(),
+    },
+    {
+      id: "list-conversations",
+      name: "List Conversations",
+      description: "Show all conversations",
+      action: () => useStore.getState().toggleSidebar(),
+    },
+    {
+      id: "new-chat",
+      name: "New Chat",
+      description: "Start a new conversation",
+      action: () => {
+        useStore.getState().setCurrentConversation(null);
+        useStore.getState().selectConversation(-1);
+        setIsInputActive(true);
+      },
+    },
+    {
+      id: "quit",
+      name: "Quit",
+      description: "Exit the application",
+      shortcut: "Ctrl+C",
+      action: () => exit(),
+    },
+  ];
+
+  // Command suggestions logic
+  const getCommandSuggestions = (query: string): CommandSuggestion[] => {
+    if (!query.startsWith("/")) return [];
+    
+    const commandQuery = query.slice(1).toLowerCase();
+    return commands.filter(cmd => 
+      cmd.name.toLowerCase().includes(commandQuery) ||
+      cmd.description.toLowerCase().includes(commandQuery)
+    ).slice(0, 6).map(cmd => ({
+      id: cmd.id,
+      name: cmd.name,
+      description: cmd.description,
+      shortcut: cmd.shortcut,
+    }));
   };
+  
+  const suggestions = getCommandSuggestions(inputValue);
 
-  const handleChatCommand = async (message: string) => {
-    const parts = message.split(" ");
-    if (parts.length !== 2) {
-      setErrorWithTimeout("Usage: /chat <number>");
-      return;
-    }
-
-    const index = parseInt(parts[1]) - 1;
-    if (isNaN(index) || index < 0 || index >= conversations.length) {
-      setErrorWithTimeout("Invalid conversation number");
-      return;
-    }
-
-    const newConv = conversations[index];
-    setCurrentConversation(newConv);
-    setShowConversationList(false);
-
-    // Fetch peer address for DMs
-    if (!isGroup(newConv)) {
-      const address = await getEthereumAddress(newConv);
-      setPeerAddress(address || "");
-    } else {
-      setPeerAddress("");
-    }
-
-    if (agent) {
-      await loadMessages(newConv, agent);
-      await startMessageStream(newConv, agent);
-    }
-  };
+  // Keyboard navigation
+  useKeyboard({
+    onSelectConversation: async () => {
+      // Handle "New Chat" selection or when no conversations exist
+      if (selectedConversationIndex === -1 || storeConversations.length === 0) {
+        // "New Chat" selected or no conversations - activate input for typing address
+        setIsInputActive(true);
+        return;
+      }
+      
+      // Open/switch to the selected conversation
+      if (storeConversations[selectedConversationIndex]) {
+        await setCurrentConversationById(
+          storeConversations[selectedConversationIndex].id,
+        );
+        setIsInputActive(true); // Activate input for chatting
+      }
+    },
+    onToggleCommandPalette: () => {
+      toggleCommandPalette();
+    },
+    onEscape: () => {
+      if (showCommandPalette) {
+        toggleCommandPalette();
+        return;
+      }
+      if (showSuggestions) {
+        setShowSuggestions(false);
+        setSelectedSuggestionIndex(0);
+        return;
+      }
+      if (isInputActive) {
+        setIsInputActive(false);
+        setInputValue("");
+        return;
+      }
+      setCommandMode(false);
+    },
+    disabled: isLoading || isInputActive, // Disable when input is active
+  });
 
   // Handle input submit
-  const handleSubmit = async (value: string) => {
+  const handleInputSubmit = async (value: string) => {
     if (!value.trim()) return;
 
     const message = value.trim();
     setInputValue("");
 
-    // Handle direct commands
-    if (commands[message as keyof typeof commands]) {
-      commands[message as keyof typeof commands]();
-      return;
-    }
+    // Command mode
+    if (message.startsWith("/")) {
+      const cmd = message.slice(1).toLowerCase().trim();
 
-    // Handle /chat command
-    if (message.startsWith("/chat ")) {
-      await handleChatCommand(message);
-      return;
-    }
+      if (cmd === "exit" || cmd === "quit") {
+        exit();
+        return;
+      }
 
-    // If not in a conversation, try to connect to agent address
-    if (!currentConversation) {
-      if (agent) {
+      if (cmd === "back") {
+        // Go back to main conversation selector
+        const store = useStore.getState();
+        store.setCurrentConversation(null);
+        setError("");
+        // Also reset selection to "New Chat" and deactivate input
+        store.selectConversation(-1);
+        setIsInputActive(false);
+        // Show status message
+        setStatusMessage("Returned to main menu");
+        // Clear status message after 3 seconds
+        setTimeout(() => setStatusMessage(""), 3000);
+        return;
+      }
+
+      if (cmd === "list") {
+        const store = useStore.getState();
+        store.toggleSidebar();
+        setStatusMessage(store.showSidebar ? "Sidebar shown" : "Sidebar hidden");
+        setTimeout(() => setStatusMessage(""), 3000);
+        return;
+      }
+
+      if (cmd.startsWith("chat ")) {
+        const parts = cmd.split(" ");
+        const index = parseInt(parts[1]) - 1;
+        if (
+          !isNaN(index) &&
+          index >= 0 &&
+          index < storeConversations.length
+        ) {
+          await setCurrentConversationById(storeConversations[index].id);
+          setStatusMessage(`Switched to conversation ${index + 1}`);
+          setTimeout(() => setStatusMessage(""), 3000);
+          return;
+        }
+        setErrorWithTimeout("Invalid conversation number");
+        return;
+      }
+
+      if (cmd.startsWith("new ")) {
+        const parts = cmd.split(" ");
+        const address = parts[1];
+        if (!address) {
+          setErrorWithTimeout("Please provide an address: /new <address>");
+          return;
+        }
         try {
-          const conv = await findOrCreateConversation(agent, [message]);
-          if (conv) {
-            setCurrentConversation(conv);
-
-            // Fetch peer address for DMs
-            if (!isGroup(conv)) {
-              const address = await getEthereumAddress(conv);
-              setPeerAddress(address || "");
-            } else {
-              setPeerAddress("");
-            }
-
-            await loadMessages(conv, agent);
-            await startMessageStream(conv, agent);
-            return;
-          }
+          setError("");
+          await findOrCreateConversation([address]);
+          setStatusMessage(`Created conversation with ${address.slice(0, 6)}...${address.slice(-4)}`);
+          setTimeout(() => setStatusMessage(""), 3000);
+          return;
         } catch (err: unknown) {
-          handleError(err, setError, "Failed to connect to agent");
+          setErrorWithTimeout(`Failed to create conversation: ${(err as Error).message}`);
           return;
         }
       }
-      setErrorWithTimeout(
-        "No active conversation. Use /list to see available chats or /chat <number> to select one.",
-      );
+
+      if (cmd === "refresh") {
+        try {
+          setError("");
+          if (agent) {
+            setStatusMessage("Refreshing conversations...");
+            await refreshConversations();
+            setStatusMessage(`Found ${conversations.length} conversations`);
+            setTimeout(() => setStatusMessage(""), 3000);
+          } else {
+            setErrorWithTimeout("Not connected to XMTP");
+          }
+          return;
+        } catch (err: unknown) {
+          setErrorWithTimeout(`Failed to refresh: ${(err as Error).message}`);
+          return;
+        }
+      }
+
+      setErrorWithTimeout("Unknown command. Try /back, /list, /chat <n>, /new <address>, /refresh, or /exit");
+      return;
+    }
+
+    // If not in a conversation, try to connect to address
+    if (!currentConversation) {
+      try {
+        setError("");
+        await findOrCreateConversation([message]);
+      } catch (err: unknown) {
+        setErrorWithTimeout(`Failed to connect: ${(err as Error).message}`);
+      }
       return;
     }
 
     // Send message
-    if (!agent) {
-      setErrorWithTimeout("Agent not initialized");
-      return;
-    }
-
     try {
-      await currentConversation.send(message);
+      await sendMessage(message);
     } catch (err: unknown) {
-      handleError(err, setError, "Failed to send");
+      setErrorWithTimeout(`Failed to send: ${(err as Error).message}`);
     }
   };
 
   // Show loading state
-  if (!agent || loadingStatus) {
+  if (isLoading || !agent) {
     return (
-      <Box flexDirection="column" padding={1}>
+      <Box flexDirection="column" padding={2}>
         <Box marginBottom={1}>
           <Text color={RED} bold>
-            🔄 {loadingStatus}
+            🔄 Initializing XMTP Client...
           </Text>
         </Box>
         {agent && (
@@ -796,53 +462,30 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   }
 
   return (
-    <Box flexDirection="column">
-      <Header
-        conversation={currentConversation}
-        env={env}
-        url={url}
-        conversations={conversations.length}
-        installations={installations}
-        address={address}
-        inboxId={inboxId}
-        peerAddress={peerAddress}
-      />
-
-      {/* Show error inline if present */}
-      {error && (
-        <Box marginY={1}>
-          <StatusBox color={ERROR_RED} borderColor={ERROR_RED}>
-            Error: {error}
-          </StatusBox>
-        </Box>
-      )}
-
-      {showConversationList && (
-        <ConversationList
-          conversations={conversations}
-          currentConversationId={currentConversation?.id || null}
-        />
-      )}
-
-      {currentConversation && <Messages messages={messages} height={10} />}
-
-      <InputBox
-        value={inputValue}
-        onChange={setInputValue}
-        onSubmit={handleSubmit}
-        placeholder={
-          currentConversation
-            ? "Send a message to the agent"
-            : "Enter agent address"
-        }
-      />
-
-      {!currentConversation && conversations.length > 0 && (
-        <InfoText>
-          Available commands: /list, /chat &lt;number&gt;, /exit
-        </InfoText>
-      )}
-    </Box>
+    <Layout
+      conversations={storeConversations}
+      selectedConversationIndex={selectedConversationIndex}
+      showSidebar={showSidebar}
+      currentConversation={currentConversation}
+      messages={messages}
+      inputValue={inputValue}
+      onInputChange={handleInputChange}
+      onInputSubmit={handleInputSubmit}
+      commandMode={inputValue.startsWith("/")}
+      isInputActive={isInputActive}
+      connectionStatus={agent ? "connected" : "disconnected"}
+      address={address}
+      error={error || xmtpError}
+      statusMessage={statusMessage}
+      showCommandPalette={showCommandPalette}
+      commands={commands}
+      onCommandExecute={(cmd) => cmd.action()}
+      onCommandPaletteClose={() => toggleCommandPalette()}
+      suggestions={suggestions}
+      selectedSuggestionIndex={selectedSuggestionIndex}
+      showSuggestions={showSuggestions}
+      onSuggestionSelect={handleSuggestionSelect}
+    />
   );
 };
 
@@ -871,17 +514,13 @@ function parseArgs(): { env: XmtpEnv; help: boolean; agents?: string[] } {
     }
   }
 
-  // Auto-detect agent address if not provided and we're in dev environment
-  if (agents.length === 0 && env === "dev") {
-    // Try to get agent address from environment or use the known dev agent address
-    const autoAgentAddressKey = process.env.XMTP_WALLET_KEY || "";
-    const autoAgentAddress = privateKeyToAddress(
-      autoAgentAddressKey as `0x${string}`,
-    );
-    if (autoAgentAddress) {
-      agents.push(autoAgentAddress);
+  // Auto-detect agent address if not provided
+  if (agents.length === 0) {
+    const walletKey = process.env.XMTP_WALLET_KEY || "";
+    if (walletKey) {
+      const publicKey = privateKeyToAddress(walletKey as `0x${string}`);
+      agents.push(publicKey);
     }
-    console.log(`🔗 Auto-connecting to agent: ${autoAgentAddress}`);
   }
 
   return { env, help, agents: agents.length > 0 ? agents : undefined };
@@ -894,19 +533,11 @@ async function main(): Promise<void> {
     showHelp();
     process.exit(0);
   }
-  // Create a mutable array of agent identifiers
-  const agentIdentifiers = agents ? [...agents] : [];
 
-  // If no agents specified, use the agent from XMTP_WALLET_KEY
-  if (agentIdentifiers.length === 0) {
-    const walletKey = process.env.XMTP_WALLET_KEY || "";
-    if (walletKey) {
-      const publicKey = privateKeyToAddress(walletKey as `0x${string}`);
-      agentIdentifiers.push(publicKey);
-    }
-  }
+  const agentIdentifiers = agents ? [...agents] : [];
 
   render(<App env={env} agentIdentifiers={agentIdentifiers} />);
 }
 
 void main();
+

@@ -4,7 +4,13 @@
   "description": "XMTP Copilot - CLI commands and Slack bot integration for XMTP protocol testing and management",
   "type": "module",
   "scripts": {
-    "dev": "tsx src/cli.tsx"
+    "dev": "tsx src/cli.tsx",
+    "start": "tsx src/cli.tsx",
+    "chat": "tsx src/cli.tsx",
+    "build": "tsc --project config/tsconfig.json",
+    "lint": "eslint src --config config/eslint.config.js",
+    "format": "prettier --write 'src/**/*.{ts,tsx}'",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/claude-code": "latest",
@@ -17,8 +23,10 @@
     "@xmtp/content-type-wallet-send-calls": "^2.0.0",
     "dotenv": "^17.2.3",
     "ink": "^6.3.1",
+    "ink-box": "^2.0.0",
     "ink-text-input": "^6.0.0",
-    "react": "^19.2.0"
+    "react": "^19.2.0",
+    "zustand": "^5.0.8"
   },
   "devDependencies": {
     "@eslint/compat": "^1.2.6",
