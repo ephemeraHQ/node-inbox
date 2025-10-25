@@ -60,12 +60,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
   return (
     <Box flexDirection="column" minHeight={height}>
       {/* Chat header */}
-      <Box borderStyle="double" borderColor={RED} paddingX={1} marginBottom={1}>
+      <Box borderColor="gray" paddingX={0} marginBottom={1}>
         <Text bold color={RED}>
           {conversation.type === "group" ? "👥 GROUP: " : "💬 DM: "}
           {conversation.name}
         </Text>
-        <Text dimColor> • Type /back to return to menu</Text>
       </Box>
 
       {/* Messages */}

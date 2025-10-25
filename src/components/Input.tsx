@@ -28,11 +28,6 @@ export const Input: React.FC<InputProps> = ({
         width="100%"
       >
         <Box width="100%" flexDirection="row">
-          {commandMode && (
-            <Text color={RED} bold>
-              /{" "}
-            </Text>
-          )}
           <Box flexGrow={1}>
             <TextInput
               value={value}

@@ -28,6 +28,7 @@ interface LayoutProps {
   connectionStatus: "connected" | "disconnected" | "connecting";
   address: string;
   error?: string;
+  statusMessage?: string;
 
   // Command palette props
   showCommandPalette: boolean;
@@ -50,6 +51,7 @@ export const Layout: React.FC<LayoutProps> = ({
   connectionStatus,
   address,
   error,
+  statusMessage,
   showCommandPalette,
   commands,
   onCommandExecute,
@@ -65,7 +67,7 @@ export const Layout: React.FC<LayoutProps> = ({
             conversations={conversations}
             selectedIndex={selectedConversationIndex}
             currentConversationId={currentConversation?.id || null}
-            width={30}
+            width={40}
           />
         )}
 
@@ -77,7 +79,7 @@ export const Layout: React.FC<LayoutProps> = ({
           borderStyle="round"
           borderColor="gray"
           paddingX={1}
-          paddingY={1}
+          paddingY={0}
         >
           {/* Chat view */}
           <ChatView
@@ -113,7 +115,9 @@ export const Layout: React.FC<LayoutProps> = ({
                 width="100%"
               >
                 <Text dimColor>
-                  {selectedConversationIndex === -1
+                  {conversations.length === 0
+                    ? "No conversations available. Press Enter to start a new chat..."
+                    : selectedConversationIndex === -1
                     ? "Press Enter to start typing address..."
                     : "↑↓ to navigate • Enter to open chat • Type to search"}
                 </Text>
@@ -141,6 +145,7 @@ export const Layout: React.FC<LayoutProps> = ({
           address={address}
           conversationCount={conversations.length}
           error={error}
+          statusMessage={statusMessage}
         />
       </Box>
     </Box>

@@ -35,9 +35,8 @@ OPTIONS:
   -h, --help            Show this help message
 
 IN-CHAT COMMANDS:
-  /list                  List all your conversations with numbers
-  /chat <number>         Switch to a different conversation
-  /back                  Return to conversation list
+  /c <number>         Switch to a different conversation
+  /b                  Return to conversation list
   /exit                  Quit the application
 
 EXAMPLES:
@@ -219,7 +218,7 @@ const Header: React.FC<HeaderProps> = ({
           </Text>
         )}
       </Box>
-      <InfoText marginTop={1}>Commands: /list • /back • /exit</InfoText>
+      <InfoText marginTop={1}>Commands: /c &lt;number&gt; • /b • /exit</InfoText>
     </Box>
   );
 };
@@ -403,7 +402,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
         )}
       </Box>
       <InfoText marginTop={1}>
-        Use /chat &lt;number&gt; to switch conversations
+        Use /c &lt;number&gt; to switch conversations
       </InfoText>
     </Box>
   );
@@ -671,13 +670,12 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   // Command handlers
   const commands = {
     "/exit": () => exit(),
-    "/back": () => {
+    "/b": () => {
       setCurrentConversation(null);
       setPeerAddress("");
       setMessages([]);
       setShowConversationList(false);
-    },
-    "/list": () => setShowConversationList((prev) => !prev),
+    }
   };
 
   const handleChatCommand = async (message: string) => {
@@ -756,7 +754,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
         }
       }
       setErrorWithTimeout(
-        "No active conversation. Use /list to see available chats or /chat <number> to select one.",
+        "No active conversation. Use /b to see available chats or /c <number> to select one.",
       );
       return;
     }
@@ -839,7 +837,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
 
       {!currentConversation && conversations.length > 0 && (
         <InfoText>
-          Available commands: /list, /chat &lt;number&gt;, /exit
+          Available commands: /b, /c <number>, /exit
         </InfoText>
       )}
     </Box>

@@ -164,7 +164,7 @@ Handles keyboard navigation and shortcuts:
 - `Ctrl+N/P` - Next/previous conversation
 - `↑/↓` - Navigate conversation list
 - `Enter` - Select/submit
-- `Esc` - Cancel/back
+- `Esc` - Cancel/b
 
 **Features:**
 - Context-aware (different modes)
@@ -340,7 +340,6 @@ ChatView updates
    - Process keyboard shortcuts
 
 5. **Command Processing**
-   - `/list` - Toggle sidebar
    - `/chat <n>` - Switch conversation
    - `/exit` - Quit application
    - Address input - Start conversation

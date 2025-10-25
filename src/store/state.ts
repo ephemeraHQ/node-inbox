@@ -19,7 +19,7 @@ export const useStore = create<AppState>((set, get) => ({
   // UI state
   showSidebar: true,
   showCommandPalette: false,
-  selectedConversationIndex: 0,
+  selectedConversationIndex: -1, // Start with no conversation selected
   inputValue: "",
   commandMode: false,
 
@@ -27,6 +27,7 @@ export const useStore = create<AppState>((set, get) => ({
   isLoading: true,
   loadingStatus: "Initializing...",
   error: "",
+  statusMessage: "",
   connectionStatus: "connecting",
 
   // Actions
@@ -62,11 +63,18 @@ export const useStore = create<AppState>((set, get) => ({
 
   setError: (error) => set({ error }),
 
+  setStatusMessage: (statusMessage) => set({ statusMessage }),
+
   setLoadingStatus: (loadingStatus) =>
     set({ loadingStatus, isLoading: loadingStatus !== "" }),
 
   nextConversation: () => {
     const { conversations, selectedConversationIndex } = get();
+    // If no conversations, stay at -1 (no selection)
+    if (conversations.length === 0) {
+      set({ selectedConversationIndex: -1 });
+      return;
+    }
     // Start from -1 (New Chat) if no conversations, otherwise cycle through
     const maxIndex = conversations.length - 1;
     const nextIndex = selectedConversationIndex >= maxIndex ? -1 : selectedConversationIndex + 1;
@@ -75,6 +83,11 @@ export const useStore = create<AppState>((set, get) => ({
 
   prevConversation: () => {
     const { conversations, selectedConversationIndex } = get();
+    // If no conversations, stay at -1 (no selection)
+    if (conversations.length === 0) {
+      set({ selectedConversationIndex: -1 });
+      return;
+    }
     const maxIndex = conversations.length - 1;
     // Cycle: ... -> 2 -> 1 -> 0 -> -1 (New Chat) -> maxIndex -> ...
     const prevIndex = selectedConversationIndex <= -1 ? maxIndex : selectedConversationIndex - 1;

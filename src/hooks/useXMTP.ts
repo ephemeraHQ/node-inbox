@@ -38,6 +38,7 @@ interface UseXMTPReturn {
   setCurrentConversationById: (id: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
   findOrCreateConversation: (identifiers: string[]) => Promise<void>;
+  refreshConversations: () => Promise<void>;
 }
 
 // Helper to get Ethereum address from conversation
@@ -109,6 +110,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
   const streamRef = useRef<AsyncIterable<DecodedMessage> | null>(null);
   const isStreamingRef = useRef(false);
+  const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Initialize agent
   useEffect(() => {
@@ -171,6 +173,24 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
         onStatusChange?.("");
         setIsLoading(false);
+
+        // Set up live streaming - refresh conversations every 30 seconds
+        if (refreshIntervalRef.current) {
+          clearInterval(refreshIntervalRef.current);
+        }
+        refreshIntervalRef.current = setInterval(async () => {
+          try {
+            await newAgent.client.conversations.sync();
+            const convList = await newAgent.client.conversations.list();
+            const conversationInfos = await Promise.all(
+              convList.map(toConversationInfo),
+            );
+            setConversations(conversationInfos);
+          } catch (err) {
+            // Silently fail for background refresh
+            console.warn("Background refresh failed:", err);
+          }
+        }, 30000); // 30 seconds
       } catch (err: unknown) {
         const errMsg = `Failed to initialize: ${(err as Error).message}`;
         setError(errMsg);
@@ -180,7 +200,14 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
     };
 
     initAgent();
-  }, []);
+
+    // Cleanup interval on unmount
+    return () => {
+      if (refreshIntervalRef.current) {
+        clearInterval(refreshIntervalRef.current);
+      }
+    };
+  }, [env, agentIdentifiers, onError, onStatusChange]);
 
   // Find or create conversation
   const findOrCreateConversationInternal = async (
@@ -343,6 +370,22 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
     }
   };
 
+  const refreshConversations = async () => {
+    if (!agent) throw new Error("Agent not initialized");
+    
+    try {
+      // Sync conversations to get latest
+      await agent.client.conversations.sync();
+      const convList = await agent.client.conversations.list();
+      const conversationInfos = await Promise.all(
+        convList.map(toConversationInfo),
+      );
+      setConversations(conversationInfos);
+    } catch (err: unknown) {
+      throw new Error(`Failed to refresh conversations: ${(err as Error).message}`);
+    }
+  };
+
   return {
     agent,
     address,
@@ -357,6 +400,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
     setCurrentConversationById,
     sendMessage,
     findOrCreateConversation,
+    refreshConversations,
   };
 };
 

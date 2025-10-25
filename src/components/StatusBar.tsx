@@ -8,6 +8,7 @@ interface StatusBarProps {
   address: string;
   conversationCount: number;
   error?: string;
+  statusMessage?: string;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -15,6 +16,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   address,
   conversationCount,
   error,
+  statusMessage,
 }) => {
   const statusColor =
     connectionStatus === "connected"
@@ -49,6 +51,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         borderColor="gray"
         paddingX={1}
         justifyContent="space-between"
+        marginBottom={statusMessage ? 1 : 0}
       >
         {/* Left side: connection status */}
         <Box>
@@ -70,6 +73,17 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <Text color={RED}>Quit</Text>
         </Box>
       </Box>
+
+      {/* Status message - at the very bottom */}
+      {statusMessage && (
+        <Box
+          borderStyle="round"
+          borderColor="green"
+          paddingX={1}
+        >
+          <Text color="green">✓ {statusMessage}</Text>
+        </Box>
+      )}
     </Box>
   );
 };

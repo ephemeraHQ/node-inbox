@@ -40,10 +40,12 @@ KEYBINDINGS:
   Ctrl+C                Quit
 
 COMMANDS:
-  /back                 Return to main conversation list
-  /list                 Toggle sidebar
-  /chat <n>             Switch to conversation number
-  /exit, /quit          Exit application
+  /back              Return to main conversation list
+  /list              Toggle sidebar visibility
+  /chat <n>          Switch to conversation number
+  /new <address>     Create new conversation with address
+  /refresh           Refresh inbox and update conversations
+  /exit, /quit       Exit application
 
 EXAMPLES:
   yarn dev
@@ -77,6 +79,8 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
     selectedConversationIndex,
     conversations: storeConversations,
     setConversations,
+    statusMessage,
+    setStatusMessage,
   } = useStore();
 
   // Local state
@@ -89,9 +93,9 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   const {
     agent,
     address,
-    _inboxId,
-    _url,
-    _installations,
+    inboxId,
+    url,
+    installations,
     conversations,
     currentConversation,
     messages,
@@ -100,6 +104,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
     setCurrentConversationById,
     sendMessage,
     findOrCreateConversation,
+    refreshConversations,
   } = useXMTP({
     env,
     agentIdentifiers,
@@ -178,9 +183,9 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   // Keyboard navigation
   useKeyboard({
     onSelectConversation: async () => {
-      // Handle "New Chat" selection
-      if (selectedConversationIndex === -1) {
-        // "New Chat" selected - activate input for typing address
+      // Handle "New Chat" selection or when no conversations exist
+      if (selectedConversationIndex === -1 || storeConversations.length === 0) {
+        // "New Chat" selected or no conversations - activate input for typing address
         setIsInputActive(true);
         return;
       }
@@ -235,11 +240,18 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
         // Also reset selection to "New Chat" and deactivate input
         store.selectConversation(-1);
         setIsInputActive(false);
+        // Show status message
+        setStatusMessage("Returned to main menu");
+        // Clear status message after 3 seconds
+        setTimeout(() => setStatusMessage(""), 3000);
         return;
       }
 
       if (cmd === "list") {
-        useStore.getState().toggleSidebar();
+        const store = useStore.getState();
+        store.toggleSidebar();
+        setStatusMessage(store.showSidebar ? "Sidebar shown" : "Sidebar hidden");
+        setTimeout(() => setStatusMessage(""), 3000);
         return;
       }
 
@@ -252,13 +264,52 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
           index < storeConversations.length
         ) {
           await setCurrentConversationById(storeConversations[index].id);
+          setStatusMessage(`Switched to conversation ${index + 1}`);
+          setTimeout(() => setStatusMessage(""), 3000);
           return;
         }
         setErrorWithTimeout("Invalid conversation number");
         return;
       }
 
-      setErrorWithTimeout("Unknown command. Try /back, /list, /chat <n>, or /exit");
+      if (cmd.startsWith("new ")) {
+        const parts = cmd.split(" ");
+        const address = parts[1];
+        if (!address) {
+          setErrorWithTimeout("Please provide an address: /new <address>");
+          return;
+        }
+        try {
+          setError("");
+          await findOrCreateConversation([address]);
+          setStatusMessage(`Created conversation with ${address.slice(0, 6)}...${address.slice(-4)}`);
+          setTimeout(() => setStatusMessage(""), 3000);
+          return;
+        } catch (err: unknown) {
+          setErrorWithTimeout(`Failed to create conversation: ${(err as Error).message}`);
+          return;
+        }
+      }
+
+      if (cmd === "refresh") {
+        try {
+          setError("");
+          if (agent) {
+            setStatusMessage("Refreshing conversations...");
+            await refreshConversations();
+            setStatusMessage(`Found ${conversations.length} conversations`);
+            setTimeout(() => setStatusMessage(""), 3000);
+          } else {
+            setErrorWithTimeout("Not connected to XMTP");
+          }
+          return;
+        } catch (err: unknown) {
+          setErrorWithTimeout(`Failed to refresh: ${(err as Error).message}`);
+          return;
+        }
+      }
+
+      setErrorWithTimeout("Unknown command. Try /back, /list, /chat <n>, /new <address>, /refresh, or /exit");
       return;
     }
 
@@ -317,6 +368,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
       connectionStatus={agent ? "connected" : "disconnected"}
       address={address}
       error={error || xmtpError}
+      statusMessage={statusMessage}
       showCommandPalette={showCommandPalette}
       commands={commands}
       onCommandExecute={(cmd) => cmd.action()}

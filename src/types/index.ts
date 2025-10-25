@@ -46,6 +46,7 @@ export interface AppState {
   isLoading: boolean;
   loadingStatus: string;
   error: string;
+  statusMessage: string;
   connectionStatus: "connected" | "disconnected" | "connecting";
 
   // Actions
@@ -58,6 +59,7 @@ export interface AppState {
   toggleCommandPalette: () => void;
   setInputValue: (value: string) => void;
   setError: (error: string) => void;
+  setStatusMessage: (message: string) => void;
   setLoadingStatus: (status: string) => void;
   nextConversation: () => void;
   prevConversation: () => void;
