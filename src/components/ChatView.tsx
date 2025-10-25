@@ -3,7 +3,8 @@ import { Box, Text } from "ink";
 import type { FormattedMessage, ConversationInfo } from "../types/index.js";
 import { ConversationSelector } from "./ConversationSelector.js";
 
-const RED = "#fc4c34";
+const DIM_GREY = "#666666";
+const LIGHT_GREY = "#888888";
 
 interface ChatViewProps {
   conversation: ConversationInfo | null;
@@ -60,8 +61,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
   return (
     <Box flexDirection="column" height={height} minHeight={height}>
       {/* Chat header */}
-      <Box borderColor="gray" paddingX={0} marginBottom={1} flexShrink={0}>
-        <Text bold color={RED}>
+      <Box borderColor={DIM_GREY} paddingX={0} marginBottom={1} flexShrink={0}>
+        <Text bold color={LIGHT_GREY}>
           {conversation.type === "group" ? "👥 GROUP: " : "💬 DM: "}
           {conversation.name}
         </Text>
@@ -70,7 +71,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       {/* Messages */}
       <Box flexDirection="column" flexGrow={1} minHeight={0}>
         {visibleMessages.length === 0 ? (
-          <Text dimColor>No messages yet...</Text>
+          <Text color={DIM_GREY}>No messages yet...</Text>
         ) : (
           visibleMessages.map((msg) => {
             const prefix = `[${msg.timestamp}] ${msg.sender}: `;
@@ -79,8 +80,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
             return (
               <Box key={msg.id} flexDirection="column" marginBottom={0}>
                 <Text>
-                  <Text dimColor>[{msg.timestamp}] </Text>
-                  <Text bold color={msg.isFromSelf ? "cyan" : RED}>
+                  <Text color={DIM_GREY}>[{msg.timestamp}] </Text>
+                  <Text bold color={msg.isFromSelf ? LIGHT_GREY : LIGHT_GREY}>
                     {msg.sender}:
                   </Text>
                   <Text> {formattedContent}</Text>

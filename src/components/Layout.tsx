@@ -78,7 +78,7 @@ export const Layout: React.FC<LayoutProps> = ({
           flexGrow={1}
           marginLeft={showSidebar ? 1 : 0}
           borderStyle="round"
-          borderColor="gray"
+          borderColor="#666666"
           paddingX={1}
           paddingY={0}
           minHeight={0}
@@ -114,11 +114,11 @@ export const Layout: React.FC<LayoutProps> = ({
             ) : (
               <Box
                 borderStyle="round"
-                borderColor="gray"
+                borderColor="#666666"
                 paddingX={1}
                 width="100%"
               >
-                <Text dimColor>
+                <Text color="#666666">
                   {conversations.length === 0
                     ? "No conversations available. Press Enter to start a new chat..."
                     : selectedConversationIndex === -1
