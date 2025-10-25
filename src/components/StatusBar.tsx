@@ -58,13 +58,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <Text color={statusColor}>{statusText}</Text>
           <Text dimColor>
             {" "}
-            {address.slice(0, 6)}...{address.slice(-4)}
+            {address}
           </Text>
           <Text dimColor> • {conversationCount} chats</Text>
         </Box>
 
         {/* Right side: keybindings */}
-        <Box>
+        <Box>{"  "}
           <Text dimColor>^B:</Text>
           <Text color={RED}>Sidebar</Text>
           <Text dimColor> ^K:</Text>
