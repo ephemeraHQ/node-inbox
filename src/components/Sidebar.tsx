@@ -3,7 +3,7 @@ import { Box, Text } from "ink";
 import type { ConversationInfo } from "../types/index.js";
 
 const RED = "#fc4c34";
-const DIM_RED = "#cc3f2a";
+const DIM_GREY = "#666666";
 
 interface SidebarProps {
   conversations: ConversationInfo[];
@@ -23,7 +23,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       flexDirection="column"
       width={width}
       borderStyle="round"
-      borderColor="gray"
+      borderColor={DIM_GREY}
       paddingX={1}
     >
       {/* Header */}
@@ -36,7 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Conversation List */}
       <Box flexDirection="column">
         {conversations.length === 0 ? (
-          <Text dimColor>No conversations</Text>
+          <Text color={DIM_GREY}>No conversations</Text>
         ) : (
           conversations.map((conv, index) => {
             const isSelected = index === selectedIndex;
@@ -46,18 +46,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <Box key={conv.id} marginBottom={0}>
                 {/* Selection indicator */}
-                <Text color={isSelected ? RED : "gray"}>
+                <Text color={isSelected ? RED : DIM_GREY}>
                   {isSelected ? "▶" : " "}
                 </Text>
 
                 {/* Current conversation indicator */}
-                <Text color={isCurrent ? RED : "gray"}>
+                <Text color={isCurrent ? RED : DIM_GREY}>
                   {isCurrent ? "●" : " "}
                 </Text>
 
                 {/* Type badge */}
                 <Text
-                  color={conv.type === "group" ? RED : DIM_RED}
+                  color={conv.type === "group" ? RED : DIM_GREY}
                   bold={isSelected}
                 >
                   {conv.type === "group" ? "[G]" : "[D]"}
@@ -90,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer hints */}
       <Box marginTop={1} borderStyle="single" borderColor="gray" paddingX={1}>
-        <Text dimColor>↑↓:Navigate Enter:Open</Text>
+        <Text color={RED}>↑↓:Navigate Enter:Open</Text>
       </Box>
     </Box>
   );

@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Text } from "ink";
+import type { Command } from "./CommandPalette";
 
 const RED = "#fc4c34";
 
@@ -9,6 +10,7 @@ interface StatusBarProps {
   conversationCount: number;
   error?: string;
   statusMessage?: string;
+  commands?: Command[];
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -17,6 +19,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   conversationCount,
   error,
   statusMessage,
+  commands = [],
 }) => {
   const statusColor =
     connectionStatus === "connected"
@@ -64,13 +67,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </Box>
         <Box>
           <Text dimColor>^B:</Text>
-          <Text color={RED}>Sidebar</Text>
-          <Text dimColor> ^K:</Text>
-          <Text color={RED}>Switch</Text>
-          <Text dimColor> ^C:</Text>
-          <Text color={RED}>Quit</Text>
+          <Text dimColor>Sidebar</Text>
         </Box>
       </Box>
+
 
       {/* Status message - at the very bottom */}
       {statusMessage && (

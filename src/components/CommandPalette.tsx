@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Box, Text, useInput } from "ink";
 import TextInput from "ink-text-input";
 
-const RED = "#fc4c34";
+const DIM_GREY = "#666666";
+const LIGHT_GREY = "#888888";
 
 export interface Command {
   id: string;
@@ -79,21 +80,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     <Box
       flexDirection="column"
       borderStyle="double"
-      borderColor={RED}
+      borderColor={LIGHT_GREY}
       paddingX={1}
       paddingY={1}
     >
       {/* Header */}
       <Box marginBottom={1}>
-        <Text bold color={RED}>
+        <Text bold color={LIGHT_GREY}>
           Command Palette
         </Text>
-        <Text dimColor> (Press Esc to close)</Text>
+        <Text color={DIM_GREY}> (Press Esc to close)</Text>
       </Box>
 
       {/* Search input */}
-      <Box marginBottom={1} borderStyle="single" borderColor="gray" paddingX={1}>
-        <Text color={RED}>❯ </Text>
+      <Box marginBottom={1} borderStyle="single" borderColor={DIM_GREY} paddingX={1}>
+        <Text color={LIGHT_GREY}>❯ </Text>
         <TextInput
           value={query}
           onChange={setQuery}
@@ -106,21 +107,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {/* Command list */}
       <Box flexDirection="column" minHeight={5}>
         {filteredCommands.length === 0 ? (
-          <Text dimColor>No commands found</Text>
+          <Text color={DIM_GREY}>No commands found</Text>
         ) : (
           filteredCommands.slice(0, 10).map((cmd, index) => {
             const isSelected = index === selectedIndex;
             return (
               <Box key={cmd.id}>
-                <Text color={isSelected ? RED : undefined}>
+                <Text color={isSelected ? LIGHT_GREY : undefined}>
                   {isSelected ? "▶ " : "  "}
                 </Text>
-                <Text bold={isSelected} color={isSelected ? RED : undefined}>
+                <Text bold={isSelected} color={isSelected ? LIGHT_GREY : undefined}>
                   {cmd.name}
                 </Text>
-                <Text dimColor> - {cmd.description}</Text>
+                <Text color={DIM_GREY}> - {cmd.description}</Text>
                 {cmd.shortcut && (
-                  <Text color="gray"> ({cmd.shortcut})</Text>
+                  <Text color={DIM_GREY}> ({cmd.shortcut})</Text>
                 )}
               </Box>
             );
@@ -129,8 +130,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       </Box>
 
       {/* Footer */}
-      <Box marginTop={1} borderStyle="single" borderColor="gray" paddingX={1}>
-        <Text dimColor>↑↓: Navigate • Enter: Execute • Esc: Close</Text>
+      <Box marginTop={1} borderStyle="single" borderColor={DIM_GREY} paddingX={1}>
+        <Text color={DIM_GREY}>↑↓: Navigate • Enter: Execute • Esc: Close</Text>
       </Box>
     </Box>
   );

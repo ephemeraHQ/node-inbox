@@ -3,7 +3,8 @@ import { Box, Text } from "ink";
 import type { ConversationInfo } from "../types/index.js";
 import { formatTime } from "../utils/formatters.js";
 
-const RED = "#fc4c34";
+const DIM_GREY = "#666666";
+const LIGHT_GREY = "#888888";
 
 interface ConversationSelectorProps {
   conversations: ConversationInfo[];
@@ -23,7 +24,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
           📱 XMTP Chat - Main Menu
         </Text>
         <Box borderStyle="single" borderColor="yellow" paddingX={1} marginTop={1}>
-          <Text bold color="yellow">
+          <Text bold color={LIGHT_GREY}>
             💡 TIP: Use ↑↓ arrows to navigate, then press Enter
           </Text>
         </Box>
@@ -38,7 +39,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
       </Box>
       {selectedIndex === -1 && (
         <Box marginBottom={1} marginLeft={3}>
-          <Text dimColor italic>
+          <Text color={DIM_GREY} italic>
             Press Enter, then type an address
           </Text>
         </Box>
@@ -47,7 +48,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
       {/* Divider */}
       {conversations.length > 0 && (
         <Box marginBottom={1}>
-          <Text dimColor>──────────────────────────────────────</Text>
+          <Text color={DIM_GREY}>──────────────────────────────────────</Text>
         </Box>
       )}
 
@@ -55,9 +56,9 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
       <Box flexDirection="column">
         {conversations.length === 0 ? (
           <Box marginY={2} paddingX={2} flexDirection="column">
-            <Text bold color="yellow">📭 No conversations yet!</Text>
+            <Text bold color={LIGHT_GREY}>📭 No conversations yet!</Text>
             <Box marginTop={1}>
-              <Text dimColor>
+              <Text color={DIM_GREY}>
                 Select "New Chat" above to start chatting
               </Text>
             </Box>
@@ -85,7 +86,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
 
                   {/* Type badge */}
                   <Text
-                    color={conv.type === "group" ? RED : "#cc3f2a"}
+                    color={conv.type === "group" ? LIGHT_GREY : DIM_GREY}
                     bold={isSelected}
                   >
                     {conv.type === "group" ? "👥" : "👤"}
@@ -103,7 +104,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
 
                   {/* Last message preview */}
                   {conv.lastMessage && (
-                    <Text dimColor>
+                    <Text color={DIM_GREY}>
                       {" "}
                       - {conv.lastMessage.slice(0, 30)}
                       {conv.lastMessage.length > 30 ? "..." : ""}
@@ -112,7 +113,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
 
                   {/* Time */}
                   {conv.lastMessageAt && (
-                    <Text dimColor> ({formatTime(conv.lastMessageAt)})</Text>
+                    <Text color={DIM_GREY}> ({formatTime(conv.lastMessageAt)})</Text>
                   )}
 
                   {/* Unread count */}
@@ -132,7 +133,7 @@ export const ConversationSelector: React.FC<ConversationSelectorProps> = ({
       {/* Navigation hints */}
       <Box marginTop={2} borderStyle="double" borderColor={RED} paddingX={1}>
         <Text bold color={RED}>⌨️  Controls:</Text>
-        <Text dimColor> ↑↓: Navigate • Enter: Select • Esc: Back</Text>
+                    <Text color={DIM_GREY}> ↑↓: Navigate • Enter: Select • Esc: Back</Text>
       </Box>
     </Box>
   );
