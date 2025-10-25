@@ -9,6 +9,7 @@ import { useXMTP } from "./hooks/useXMTP.js";
 import { useKeyboard } from "./hooks/useKeyboard.js";
 import { useStore } from "./store/state.js";
 
+const RED = "#fc4c34";
 const DIM_GREY = "#666666";
 const LIGHT_GREY = "#888888";
 
@@ -41,9 +42,8 @@ KEYBINDINGS:
   Ctrl+C                Quit
 
 COMMANDS:
-  /back              Return to main conversation list
-  /list              Toggle sidebar visibility
-  /chat <n>          Switch to conversation number
+  /b              Return to main conversation list
+  /c <n>          Switch to conversation number
   /new <address>     Create new conversation with address
   /refresh           Refresh inbox and update conversations
   /exit, /quit       Exit application
@@ -262,7 +262,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
         return;
       }
 
-      if (cmd.startsWith("chat ")) {
+      if (cmd.startsWith("c ")) {
         const parts = cmd.split(" ");
         const index = parseInt(parts[1]) - 1;
         if (
@@ -316,7 +316,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
         }
       }
 
-      setErrorWithTimeout("Unknown command. Try /back, /list, /chat <n>, /new <address>, /refresh, or /exit");
+      setErrorWithTimeout("Unknown command. Try /b, /c &lt;n&gt;, /new &lt;address&gt;, /refresh, or /exit");
       return;
     }
 

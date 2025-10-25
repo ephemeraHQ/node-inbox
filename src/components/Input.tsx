@@ -2,8 +2,7 @@ import React from "react";
 import { Box, Text } from "ink";
 import TextInput from "ink-text-input";
 
-const DIM_GREY = "#666666";
-const LIGHT_GREY = "#888888";
+const RED = "#fc4c34";
 
 interface InputProps {
   value: string;
@@ -24,7 +23,7 @@ export const Input: React.FC<InputProps> = ({
     <Box flexDirection="column" width="100%">
       <Box
         borderStyle="round"
-        borderColor={commandMode ? LIGHT_GREY : DIM_GREY}
+        borderColor={commandMode ? RED : "gray"}
         paddingX={1}
         width="100%"
       >
@@ -43,7 +42,7 @@ export const Input: React.FC<InputProps> = ({
       
       {commandMode && (
         <Box marginTop={0} marginLeft={2}>
-          <Text color={DIM_GREY} italic>
+          <Text dimColor italic>
             💡 Press Enter to execute command
           </Text>
         </Box>
