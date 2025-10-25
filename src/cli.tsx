@@ -94,23 +94,6 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
   
-  // Command suggestions logic
-  const getCommandSuggestions = (query: string): CommandSuggestion[] => {
-    if (!query.startsWith("/")) return [];
-    
-    const commandQuery = query.slice(1).toLowerCase();
-    return commands.filter(cmd => 
-      cmd.name.toLowerCase().includes(commandQuery) ||
-      cmd.description.toLowerCase().includes(commandQuery)
-    ).slice(0, 6).map(cmd => ({
-      id: cmd.id,
-      name: cmd.name,
-      description: cmd.description,
-      shortcut: cmd.shortcut,
-    }));
-  };
-  
-  const suggestions = getCommandSuggestions(inputValue);
   
   // Handle suggestion navigation
   const handleSuggestionNavigation = (direction: 'up' | 'down') => {
@@ -281,6 +264,24 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
       action: () => exit(),
     },
   ];
+
+  // Command suggestions logic
+  const getCommandSuggestions = (query: string): CommandSuggestion[] => {
+    if (!query.startsWith("/")) return [];
+    
+    const commandQuery = query.slice(1).toLowerCase();
+    return commands.filter(cmd => 
+      cmd.name.toLowerCase().includes(commandQuery) ||
+      cmd.description.toLowerCase().includes(commandQuery)
+    ).slice(0, 6).map(cmd => ({
+      id: cmd.id,
+      name: cmd.name,
+      description: cmd.description,
+      shortcut: cmd.shortcut,
+    }));
+  };
+  
+  const suggestions = getCommandSuggestions(inputValue);
 
   // Keyboard navigation
   useKeyboard({

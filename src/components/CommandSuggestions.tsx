@@ -48,10 +48,10 @@ export const CommandSuggestions: React.FC<CommandSuggestionsProps> = ({
           const isSelected = index === selectedIndex;
           return (
             <Box key={suggestion.id} flexDirection="row">
-              <Text color={isSelected ? RED : undefined}>
-                {isSelected ? "▶ " : "  "}
-              </Text>
-              <Text bold={isSelected} color={isSelected ? RED : undefined}>
+              {isSelected && (
+                <Text color={RED}>▶ </Text>
+              )}
+              <Text bold={isSelected} color={isSelected ? RED : undefined} marginLeft={isSelected ? 0 : 2}>
                 /{suggestion.name}
               </Text>
               <Text dimColor> - {suggestion.description}</Text>
