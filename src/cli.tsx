@@ -344,14 +344,14 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
     return (
       <Box flexDirection="column" padding={2}>
         <Box marginBottom={1}>
-          <Text color={LIGHT_GREY} bold>
+          <Text color={RED} bold>
             🔄 Initializing XMTP Client...
           </Text>
         </Box>
         {agent && (
           <Box flexDirection="column" marginLeft={2}>
-            <Text color={DIM_GREY}>✓ Agent initialized</Text>
-            <Text color={DIM_GREY}>
+            <Text color={RED}>✓ Agent initialized</Text>
+            <Text color={RED}>
               Address: {address.slice(0, 10)}...{address.slice(-8)}
             </Text>
           </Box>
