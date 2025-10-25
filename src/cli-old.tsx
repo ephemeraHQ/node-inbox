@@ -837,7 +837,7 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
 
       {!currentConversation && conversations.length > 0 && (
         <InfoText>
-          Available commands: /b, /c <number>, /exit
+          Available commands: /b, /c &lt;n&gt;, /exit
         </InfoText>
       )}
     </Box>
