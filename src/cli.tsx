@@ -350,8 +350,8 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
         </Box>
         {agent && (
           <Box flexDirection="column" marginLeft={2}>
-            <Text color={RED}>✓ Agent initialized</Text>
-            <Text color={RED}>
+            <Text color={DIM_GREY}>✓ Agent initialized</Text>
+            <Text color={DIM_GREY}>
               Address: {address.slice(0, 10)}...{address.slice(-8)}
             </Text>
           </Box>

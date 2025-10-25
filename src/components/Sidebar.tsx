@@ -2,8 +2,8 @@ import React from "react";
 import { Box, Text } from "ink";
 import type { ConversationInfo } from "../types/index.js";
 
+const RED = "#fc4c34";
 const DIM_GREY = "#666666";
-const LIGHT_GREY = "#888888";
 
 interface SidebarProps {
   conversations: ConversationInfo[];
@@ -28,7 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     >
       {/* Header */}
       <Box marginBottom={1}>
-        <Text bold color={LIGHT_GREY}>
+        <Text bold color={RED}>
           Conversations ({conversations.length})
         </Text>
       </Box>
@@ -46,18 +46,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <Box key={conv.id} marginBottom={0}>
                 {/* Selection indicator */}
-                <Text color={isSelected ? LIGHT_GREY : DIM_GREY}>
+                <Text color={isSelected ? RED : DIM_GREY}>
                   {isSelected ? "▶" : " "}
                 </Text>
 
                 {/* Current conversation indicator */}
-                <Text color={isCurrent ? LIGHT_GREY : DIM_GREY}>
+                <Text color={isCurrent ? RED : DIM_GREY}>
                   {isCurrent ? "●" : " "}
                 </Text>
 
                 {/* Type badge */}
                 <Text
-                  color={conv.type === "group" ? LIGHT_GREY : DIM_GREY}
+                  color={conv.type === "group" ? RED : DIM_GREY}
                   bold={isSelected}
                 >
                   {conv.type === "group" ? "[G]" : "[D]"}
@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Name */}
                 <Text
                   bold={hasUnread || isSelected}
-                  color={isSelected ? LIGHT_GREY : hasUnread ? "white" : undefined}
+                  color={isSelected ? RED : hasUnread ? "white" : undefined}
                   dimColor={!isSelected && !hasUnread}
                 >
                   {" "}
@@ -90,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer hints */}
       <Box marginTop={1} borderStyle="single" borderColor="gray" paddingX={1}>
-        <Text color={DIM_GREY}>↑↓:Navigate Enter:Open</Text>
+        <Text color={RED}>↑↓:Navigate Enter:Open</Text>
       </Box>
     </Box>
   );
