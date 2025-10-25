@@ -1,7 +1,6 @@
 import React from "react";
 import { Box, Text } from "ink";
 import type { ConversationInfo } from "../types/index.js";
-import { formatTime } from "../utils/formatters.js";
 
 const RED = "#fc4c34";
 const DIM_RED = "#cc3f2a";

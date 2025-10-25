@@ -10,7 +10,7 @@ import {
 import { Client } from "@xmtp/node-sdk";
 import { getTestUrl } from "@xmtp/agent-sdk/debug";
 import { createSigner, createUser } from "@xmtp/agent-sdk/user";
-import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
+import { generatePrivateKey } from "viem/accounts";
 import { getRandomValues } from "node:crypto";
 import { fromString, toString } from "uint8arrays";
 import { isGroup, isDm, isEthAddress } from "../utils/helpers.js";

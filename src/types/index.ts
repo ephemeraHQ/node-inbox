@@ -1,4 +1,4 @@
-import type { Conversation, DecodedMessage, XmtpEnv } from "@xmtp/agent-sdk";
+import type { Conversation, XmtpEnv } from "@xmtp/agent-sdk";
 
 export interface FormattedMessage {
   id: string;

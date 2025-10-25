@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AppState, ConversationInfo, FormattedMessage } from "../types/index.js";
+import type { AppState } from "../types/index.js";
 import type { XmtpEnv } from "@xmtp/agent-sdk";
 
 export const useStore = create<AppState>((set, get) => ({

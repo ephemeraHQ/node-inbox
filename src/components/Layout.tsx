@@ -86,7 +86,7 @@ export const Layout: React.FC<LayoutProps> = ({
             height={15}
             allConversations={conversations}
             selectedConversationIndex={selectedConversationIndex}
-            onSelectConversation={(index) => {
+            onSelectConversation={(_index) => {
               // This will be handled by the main app
             }}
           />

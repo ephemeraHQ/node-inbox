@@ -89,9 +89,9 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   const {
     agent,
     address,
-    inboxId,
-    url,
-    installations,
+    _inboxId,
+    _url,
+    _installations,
     conversations,
     currentConversation,
     messages,
