@@ -5,6 +5,7 @@ import { ChatView } from "./ChatView.js";
 import { StatusBar } from "./StatusBar.js";
 import { Input } from "./Input.js";
 import { CommandPalette, type Command } from "./CommandPalette.js";
+import { CommandSuggestion } from "./CommandSuggestions.js";
 import type { ConversationInfo, FormattedMessage } from "../types/index.js";
 
 interface LayoutProps {
@@ -35,6 +36,12 @@ interface LayoutProps {
   commands: Command[];
   onCommandExecute: (command: Command) => void;
   onCommandPaletteClose: () => void;
+  
+  // Command suggestions props
+  suggestions?: CommandSuggestion[];
+  selectedSuggestionIndex?: number;
+  showSuggestions?: boolean;
+  onSuggestionSelect?: (suggestion: CommandSuggestion) => void;
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -56,6 +63,10 @@ export const Layout: React.FC<LayoutProps> = ({
   commands,
   onCommandExecute,
   onCommandPaletteClose,
+  suggestions = [],
+  selectedSuggestionIndex = 0,
+  showSuggestions = false,
+  onSuggestionSelect,
 }) => {
   return (
     <Box flexDirection="column" padding={1}>
@@ -106,6 +117,10 @@ export const Layout: React.FC<LayoutProps> = ({
                     : "Enter Ethereum address or inbox ID..."
                 }
                 commandMode={commandMode}
+                suggestions={suggestions}
+                selectedSuggestionIndex={selectedSuggestionIndex}
+                showSuggestions={showSuggestions}
+                onSuggestionSelect={onSuggestionSelect}
               />
             ) : (
               <Box
