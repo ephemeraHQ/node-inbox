@@ -5,7 +5,6 @@ import type { XmtpEnv } from "@xmtp/agent-sdk";
 import { privateKeyToAddress } from "viem/accounts";
 import { Layout } from "./components/Layout.js";
 import type { Command } from "./components/CommandPalette.js";
-import { CommandSuggestion } from "./components/CommandSuggestions.js";
 import { useXMTP } from "./hooks/useXMTP.js";
 import { useKeyboard } from "./hooks/useKeyboard.js";
 import { useStore } from "./store/state.js";
@@ -90,92 +89,13 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
   const [errorTimeout, setErrorTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isInputActive, setIsInputActive] = useState(false);
   
-  // Command suggestions state
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
   
   
-  // Handle suggestion navigation
-  const handleSuggestionNavigation = (direction: 'up' | 'down') => {
-    if (!showSuggestions || suggestions.length === 0) return;
-    
-    if (direction === 'up') {
-      setSelectedSuggestionIndex(prev => 
-        prev > 0 ? prev - 1 : suggestions.length - 1
-      );
-    } else {
-      setSelectedSuggestionIndex(prev => 
-        prev < suggestions.length - 1 ? prev + 1 : 0
-      );
-    }
-  };
-  
-  // Handle suggestion selection
-  const handleSuggestionSelect = (suggestion: CommandSuggestion) => {
-    // Find the corresponding command
-    const command = commands.find(cmd => cmd.id === suggestion.id);
-    if (command) {
-      setInputValue(`/${command.name.toLowerCase().replace(/\s+/g, '-')}`);
-      setShowSuggestions(false);
-      setSelectedSuggestionIndex(0);
-    }
-  };
-  
-  // Handle input change with suggestions
+  // Handle input change
   const handleInputChange = (value: string) => {
     setInputValue(value);
-    
-    // Show suggestions when user types "/"
-    if (value.startsWith("/")) {
-      setShowSuggestions(true);
-      setSelectedSuggestionIndex(0);
-    } else {
-      setShowSuggestions(false);
-      setSelectedSuggestionIndex(0);
-    }
   };
   
-  // Custom keyboard handler for suggestions
-  useInput((input, key) => {
-    if (!isInputActive || !showSuggestions) return;
-    
-    // Handle arrow keys for suggestion navigation
-    if (key.upArrow) {
-      handleSuggestionNavigation('up');
-      return;
-    }
-    
-    if (key.downArrow) {
-      handleSuggestionNavigation('down');
-      return;
-    }
-    
-    // Handle tab for suggestion completion
-    if (key.tab && suggestions.length > 0) {
-      const selectedSuggestion = suggestions[selectedSuggestionIndex];
-      if (selectedSuggestion) {
-        handleSuggestionSelect(selectedSuggestion);
-      }
-      return;
-    }
-    
-    // Handle enter to execute selected suggestion
-    if (key.return && suggestions.length > 0) {
-      const selectedSuggestion = suggestions[selectedSuggestionIndex];
-      if (selectedSuggestion) {
-        // Find the corresponding command and execute it
-        const command = commands.find(cmd => cmd.id === selectedSuggestion.id);
-        if (command) {
-          setInputValue(`/${command.name.toLowerCase().replace(/\s+/g, '-')}`);
-          setShowSuggestions(false);
-          setSelectedSuggestionIndex(0);
-          // Execute the command immediately
-          command.action();
-        }
-      }
-      return;
-    }
-  }, { isActive: isInputActive && showSuggestions });
 
   // XMTP hook
   const {
@@ -265,23 +185,6 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
     },
   ];
 
-  // Command suggestions logic
-  const getCommandSuggestions = (query: string): CommandSuggestion[] => {
-    if (!query.startsWith("/")) return [];
-    
-    const commandQuery = query.slice(1).toLowerCase();
-    return commands.filter(cmd => 
-      cmd.name.toLowerCase().includes(commandQuery) ||
-      cmd.description.toLowerCase().includes(commandQuery)
-    ).slice(0, 6).map(cmd => ({
-      id: cmd.id,
-      name: cmd.name,
-      description: cmd.description,
-      shortcut: cmd.shortcut,
-    }));
-  };
-  
-  const suggestions = getCommandSuggestions(inputValue);
 
   // Keyboard navigation
   useKeyboard({
@@ -307,11 +210,6 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
     onEscape: () => {
       if (showCommandPalette) {
         toggleCommandPalette();
-        return;
-      }
-      if (showSuggestions) {
-        setShowSuggestions(false);
-        setSelectedSuggestionIndex(0);
         return;
       }
       if (isInputActive) {
@@ -481,10 +379,6 @@ const App: React.FC<AppProps> = ({ env, agentIdentifiers }) => {
       commands={commands}
       onCommandExecute={(cmd) => cmd.action()}
       onCommandPaletteClose={() => toggleCommandPalette()}
-      suggestions={suggestions}
-      selectedSuggestionIndex={selectedSuggestionIndex}
-      showSuggestions={showSuggestions}
-      onSuggestionSelect={handleSuggestionSelect}
     />
   );
 };

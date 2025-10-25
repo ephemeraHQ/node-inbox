@@ -17,6 +17,9 @@ import { isGroup, isDm, isEthAddress } from "../utils/helpers.js";
 import { formatMessage } from "../utils/formatters.js";
 import type { ConversationInfo, FormattedMessage } from "../types/index.js";
 
+// Global agent instance to prevent multiple initializations
+let globalAgent: Agent | null = null;
+
 interface UseXMTPOptions {
   env: XmtpEnv;
   agentIdentifiers?: string[];
@@ -111,10 +114,24 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
   const streamRef = useRef<AsyncIterable<DecodedMessage> | null>(null);
   const isStreamingRef = useRef(false);
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitializingRef = useRef(false);
 
   // Initialize agent
   useEffect(() => {
+    // Prevent multiple initializations
+    if (isInitializingRef.current || agent || globalAgent) {
+      if (globalAgent && !agent) {
+        setAgent(globalAgent);
+        setAddress(globalAgent.address || "");
+        setInboxId(globalAgent.client.inboxId);
+        setUrl(getTestUrl(globalAgent.client) || "");
+        setIsLoading(false);
+      }
+      return;
+    }
+
     const initAgent = async () => {
+      isInitializingRef.current = true;
       try {
         onStatusChange?.("Initializing XMTP client...");
 
@@ -136,6 +153,9 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
           dbEncryptionKey: encryptionKeyBytes,
           dbPath: (inboxId) => "." + `/cli-${env}-${inboxId.slice(0, 8)}.db3`,
         });
+
+        // Store globally to prevent re-initialization
+        globalAgent = newAgent;
 
         setAgent(newAgent);
         setAddress(newAgent.address || "");
@@ -196,18 +216,25 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
         setError(errMsg);
         onError?.(errMsg);
         setIsLoading(false);
+        isInitializingRef.current = false;
       }
     };
 
     initAgent();
 
-    // Cleanup interval on unmount
+    // Cleanup function
     return () => {
       if (refreshIntervalRef.current) {
         clearInterval(refreshIntervalRef.current);
+        refreshIntervalRef.current = null;
+      }
+      if (streamRef.current) {
+        // Stop streaming if active
+        isStreamingRef.current = false;
+        streamRef.current = null;
       }
     };
-  }, [env, agentIdentifiers, onError, onStatusChange]);
+  }, [env, agentIdentifiers]);
 
   // Find or create conversation
   const findOrCreateConversationInternal = async (

@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Text } from "ink";
+import type { Command } from "./CommandPalette";
 
 const RED = "#fc4c34";
 
@@ -9,6 +10,7 @@ interface StatusBarProps {
   conversationCount: number;
   error?: string;
   statusMessage?: string;
+  commands?: Command[];
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -17,6 +19,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   conversationCount,
   error,
   statusMessage,
+  commands = [],
 }) => {
   const statusColor =
     connectionStatus === "connected"
@@ -71,6 +74,30 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <Text color={RED}>Quit</Text>
         </Box>
       </Box>
+
+      {/* Command suggestions */}
+      {commands.length > 0 && (
+        <Box
+          borderStyle="round"
+          borderColor="gray"
+          paddingX={1}
+          marginBottom={statusMessage ? 1 : 0}
+        >
+          <Text dimColor>💡 </Text>
+          <Text dimColor>Commands: </Text>
+          {commands.slice(0, 4).map((cmd, index) => (
+            <React.Fragment key={cmd.id}>
+              <Text color={RED}>{cmd.name}</Text>
+              {cmd.shortcut && (
+                <Text dimColor> ({cmd.shortcut})</Text>
+              )}
+              {index < Math.min(commands.length, 4) - 1 && (
+                <Text dimColor> • </Text>
+              )}
+            </React.Fragment>
+          ))}
+        </Box>
+      )}
 
       {/* Status message - at the very bottom */}
       {statusMessage && (

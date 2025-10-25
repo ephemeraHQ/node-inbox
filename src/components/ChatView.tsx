@@ -47,7 +47,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   if (!conversation) {
     // Show conversation selector instead of empty state
     return (
-      <Box flexDirection="column" minHeight={height}>
+      <Box flexDirection="column" height={height} minHeight={height}>
         <ConversationSelector
           conversations={allConversations}
           selectedIndex={selectedConversationIndex}
@@ -58,9 +58,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
   }
 
   return (
-    <Box flexDirection="column" minHeight={height}>
+    <Box flexDirection="column" height={height} minHeight={height}>
       {/* Chat header */}
-      <Box borderColor="gray" paddingX={0} marginBottom={1}>
+      <Box borderColor="gray" paddingX={0} marginBottom={1} flexShrink={0}>
         <Text bold color={RED}>
           {conversation.type === "group" ? "👥 GROUP: " : "💬 DM: "}
           {conversation.name}
@@ -68,7 +68,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       </Box>
 
       {/* Messages */}
-      <Box flexDirection="column" flexGrow={1}>
+      <Box flexDirection="column" flexGrow={1} minHeight={0}>
         {visibleMessages.length === 0 ? (
           <Text dimColor>No messages yet...</Text>
         ) : (

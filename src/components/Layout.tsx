@@ -5,7 +5,6 @@ import { ChatView } from "./ChatView.js";
 import { StatusBar } from "./StatusBar.js";
 import { Input } from "./Input.js";
 import { CommandPalette, type Command } from "./CommandPalette.js";
-import { CommandSuggestion } from "./CommandSuggestions.js";
 import type { ConversationInfo, FormattedMessage } from "../types/index.js";
 
 interface LayoutProps {
@@ -37,11 +36,6 @@ interface LayoutProps {
   onCommandExecute: (command: Command) => void;
   onCommandPaletteClose: () => void;
   
-  // Command suggestions props
-  suggestions?: CommandSuggestion[];
-  selectedSuggestionIndex?: number;
-  showSuggestions?: boolean;
-  onSuggestionSelect?: (suggestion: CommandSuggestion) => void;
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -63,15 +57,11 @@ export const Layout: React.FC<LayoutProps> = ({
   commands,
   onCommandExecute,
   onCommandPaletteClose,
-  suggestions = [],
-  selectedSuggestionIndex = 0,
-  showSuggestions = false,
-  onSuggestionSelect,
 }) => {
   return (
-    <Box flexDirection="column" padding={1}>
+    <Box flexDirection="column" height="100%" padding={1}>
       {/* Main content area */}
-      <Box flexDirection="row" flexGrow={1}>
+      <Box flexDirection="row" flexGrow={1} minHeight={0}>
         {/* Sidebar */}
         {showSidebar && (
           <Sidebar
@@ -91,21 +81,24 @@ export const Layout: React.FC<LayoutProps> = ({
           borderColor="gray"
           paddingX={1}
           paddingY={0}
+          minHeight={0}
         >
           {/* Chat view */}
-          <ChatView
-            conversation={currentConversation}
-            messages={messages}
-            height={15}
-            allConversations={conversations}
-            selectedConversationIndex={selectedConversationIndex}
-            onSelectConversation={(_index) => {
-              // This will be handled by the main app
-            }}
-          />
+          <Box flexGrow={1} minHeight={0}>
+            <ChatView
+              conversation={currentConversation}
+              messages={messages}
+              height={15}
+              allConversations={conversations}
+              selectedConversationIndex={selectedConversationIndex}
+              onSelectConversation={(_index) => {
+                // This will be handled by the main app
+              }}
+            />
+          </Box>
 
           {/* Input inside chat window border */}
-          <Box marginTop={1}>
+          <Box marginTop={1} flexShrink={0}>
             {isInputActive || currentConversation ? (
               <Input
                 value={inputValue}
@@ -117,10 +110,6 @@ export const Layout: React.FC<LayoutProps> = ({
                     : "Enter Ethereum address or inbox ID..."
                 }
                 commandMode={commandMode}
-                suggestions={suggestions}
-                selectedSuggestionIndex={selectedSuggestionIndex}
-                showSuggestions={showSuggestions}
-                onSuggestionSelect={onSuggestionSelect}
               />
             ) : (
               <Box
@@ -161,6 +150,7 @@ export const Layout: React.FC<LayoutProps> = ({
           conversationCount={conversations.length}
           error={error}
           statusMessage={statusMessage}
+          commands={commands}
         />
       </Box>
     </Box>
