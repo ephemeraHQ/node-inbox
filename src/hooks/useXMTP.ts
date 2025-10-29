@@ -44,9 +44,10 @@ interface UseXMTPReturn {
   refreshConversations: () => Promise<void>;
 }
 
-// Helper to get Ethereum address from conversation
+// Helper to get Ethereum address from conversation (excluding self)
 const getEthereumAddress = async (
   conversation: Conversation,
+  selfAddress?: string,
 ): Promise<string | null> => {
   const members = await conversation.members();
 
@@ -56,6 +57,10 @@ const getEthereumAddress = async (
     );
 
     if (ethIdentifier) {
+      // Skip if this is the user's own address
+      if (selfAddress && ethIdentifier.identifier.toLowerCase() === selfAddress.toLowerCase()) {
+        continue;
+      }
       return ethIdentifier.identifier;
     }
   }
@@ -112,7 +117,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
   const [error, setError] = useState<string>("");
 
   const messageStreamRef = useRef<AsyncIterable<DecodedMessage> | null>(null);
-  const conversationStreamRef = useRef<AsyncIterable<Conversation> | null>(null);
+  const conversationStreamRef = useRef<AsyncIterable<Conversation | undefined> | null>(null);
   const isMessageStreamingRef = useRef(false);
   const isConversationStreamingRef = useRef(false);
   const isInitializingRef = useRef(false);
@@ -386,6 +391,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
         for await (const conversation of conversationStreamRef.current) {
           if (!isConversationStreamingRef.current) break;
+          if (!conversation) continue; // Skip undefined values
 
           const convInfo = await toConversationInfo(conversation);
 
