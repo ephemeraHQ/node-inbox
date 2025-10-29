@@ -1,6 +1,14 @@
 import type { DecodedMessage } from "@xmtp/agent-sdk";
 import type { FormattedMessage } from "../types/index.js";
 
+// Check if a message is a read receipt
+export const isReadReceipt = (message: DecodedMessage): boolean => {
+  if (typeof message.content === "string") {
+    return message.content === "[readReceipt]";
+  }
+  return message.contentType?.typeId === "readReceipt" || false;
+};
+
 export const formatMessage = (
   message: DecodedMessage,
   selfInboxId: string,

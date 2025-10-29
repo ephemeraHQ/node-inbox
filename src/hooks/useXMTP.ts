@@ -14,7 +14,7 @@ import { generatePrivateKey } from "viem/accounts";
 import { getRandomValues } from "node:crypto";
 import { fromString, toString } from "uint8arrays";
 import { isGroup, isDm, isEthAddress } from "../utils/helpers.js";
-import { formatMessage } from "../utils/formatters.js";
+import { formatMessage, isReadReceipt } from "../utils/formatters.js";
 import type { ConversationInfo, FormattedMessage } from "../types/index.js";
 
 // Global agent instance to prevent multiple initializations
@@ -314,6 +314,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
     await conv.sync();
     const msgs = await conv.messages();
     const formatted = msgs
+      .filter((msg) => !isReadReceipt(msg)) // Filter out read receipts
       .slice(-50)
       .map((msg) =>
         formatMessage(msg, agentInstance.client.inboxId, agentInstance.address),
@@ -336,6 +337,11 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
         for await (const message of messageStreamRef.current) {
           if (!isMessageStreamingRef.current) break;
+
+          // Skip read receipts
+          if (isReadReceipt(message)) {
+            continue;
+          }
 
           const formatted = formatMessage(
             message,
