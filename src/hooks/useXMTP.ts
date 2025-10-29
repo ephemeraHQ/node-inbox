@@ -70,6 +70,7 @@ const getEthereumAddress = async (
 // Convert Conversation to ConversationInfo
 const toConversationInfo = async (
   conversation: Conversation,
+  selfAddress?: string,
 ): Promise<ConversationInfo> => {
   const messages = await conversation.messages();
   const lastMessage = messages[messages.length - 1];
@@ -86,7 +87,7 @@ const toConversationInfo = async (
     };
   } else {
     const dm = conversation as Dm;
-    const peerAddress = await getEthereumAddress(conversation);
+    const peerAddress = await getEthereumAddress(conversation, selfAddress);
     return {
       id: conversation.id,
       conversation,
@@ -178,7 +179,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
         await newAgent.client.conversations.sync();
         const convList = await newAgent.client.conversations.list();
         const conversationInfos = await Promise.all(
-          convList.map(toConversationInfo),
+          convList.map((conv) => toConversationInfo(conv, newAgent.address)),
         );
         setConversations(conversationInfos);
 
@@ -190,7 +191,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
             agentIdentifiers,
           );
           if (conv) {
-            const convInfo = await toConversationInfo(conv);
+            const convInfo = await toConversationInfo(conv, newAgent.address);
             setCurrentConversation(convInfo);
             await loadMessages(conv, newAgent);
           }
@@ -382,6 +383,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
     isConversationStreamingRef.current = true;
     const client = agentInstance.client;
+    const selfAddress = agentInstance.address;
 
     try {
       conversationStreamRef.current = await client.conversations.stream();
@@ -393,7 +395,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
           if (!isConversationStreamingRef.current) break;
           if (!conversation) continue; // Skip undefined values
 
-          const convInfo = await toConversationInfo(conversation);
+          const convInfo = await toConversationInfo(conversation, selfAddress);
 
           // Add new conversation to the list
           setConversations((prev) => {
@@ -441,7 +443,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
     const conv = await findOrCreateConversationInternal(agent, identifiers);
     if (conv) {
-      const convInfo = await toConversationInfo(conv);
+      const convInfo = await toConversationInfo(conv, agent.address);
       setCurrentConversation(convInfo);
 
       // Update conversations list
@@ -463,7 +465,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
       await agent.client.conversations.sync();
       const convList = await agent.client.conversations.list();
       const conversationInfos = await Promise.all(
-        convList.map(toConversationInfo),
+        convList.map((conv) => toConversationInfo(conv, agent.address)),
       );
       setConversations(conversationInfos);
     } catch (err: unknown) {
