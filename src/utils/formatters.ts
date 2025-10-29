@@ -1,6 +1,14 @@
 import type { DecodedMessage } from "@xmtp/agent-sdk";
 import type { FormattedMessage } from "../types/index.js";
 
+// Check if a message is a read receipt
+export const isReadReceipt = (message: DecodedMessage): boolean => {
+  if (typeof message.content === "string") {
+    return message.content === "[readReceipt]";
+  }
+  return message.contentType?.typeId === "readReceipt" || false;
+};
+
 export const formatMessage = (
   message: DecodedMessage,
   selfInboxId: string,
@@ -22,27 +30,8 @@ export const formatMessage = (
   if (typeof message.content === "string") {
     content = message.content;
   } else {
-    // For non-string content (like JSON objects), show a summary instead of full JSON
-    try {
-      const obj = message.content as Record<string, any>;
-      if (obj && typeof obj === "object") {
-        // Show a summary of the object structure
-        const keys = Object.keys(obj);
-        if (keys.length === 0) {
-          content = "[Empty object]";
-        } else if (keys.length <= 3) {
-          // For small objects, show key-value pairs
-          content = keys.map(key => `${key}: ${typeof obj[key] === 'object' ? '[Object]' : obj[key]}`).join(", ");
-        } else {
-          // For large objects, show just the keys
-          content = `[Object with ${keys.length} properties: ${keys.slice(0, 3).join(", ")}${keys.length > 3 ? "..." : ""}]`;
-        }
-      } else {
-        content = `[${typeof message.content}]`;
-      }
-    } catch {
-      content = "[Complex data]";
-    }
+    // For non-string content, show the content type ID
+    content = `[${message.contentType?.typeId || "unknown content type"}]`;
   }
 
   return {

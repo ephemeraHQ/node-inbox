@@ -3,6 +3,7 @@ import { Box, Text } from "ink";
 import type { ConversationInfo } from "../types/index.js";
 import { formatTime } from "../utils/formatters.js";
 
+const RED = "#fc4c34";
 const DIM_GREY = "#666666";
 const LIGHT_GREY = "#888888";
 
