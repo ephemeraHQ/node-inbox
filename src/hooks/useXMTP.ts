@@ -122,6 +122,12 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
   const isMessageStreamingRef = useRef(false);
   const isConversationStreamingRef = useRef(false);
   const isInitializingRef = useRef(false);
+  const currentConversationIdRef = useRef<string | null>(null);
+
+  // Keep ref in sync with current conversation
+  useEffect(() => {
+    currentConversationIdRef.current = currentConversation?.id || null;
+  }, [currentConversation]);
 
   // Initialize agent
   useEffect(() => {
@@ -158,7 +164,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
         const newAgent = await Agent.create(signer, {
           env,
           dbEncryptionKey: encryptionKeyBytes,
-          dbPath: (inboxId) => "." + `/cli-${env}-${inboxId.slice(0, 8)}.db3`,
+          dbPath: (inboxId) => ".xmtp" + `/cli-${env}-${inboxId.slice(0, 8)}.db3`,
         });
 
         // Store globally to prevent re-initialization
@@ -193,6 +199,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
           if (conv) {
             const convInfo = await toConversationInfo(conv, newAgent.address);
             setCurrentConversation(convInfo);
+            currentConversationIdRef.current = convInfo.id;
             await loadMessages(conv, newAgent);
           }
         }
@@ -338,8 +345,8 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
 
           // Update messages if this is the current conversation
           setMessages((prev) => {
-            const currentConv = currentConversation;
-            if (currentConv && message.conversationId === currentConv.id) {
+            const currentConvId = currentConversationIdRef.current;
+            if (currentConvId && message.conversationId === currentConvId) {
               return [...prev, formatted];
             }
             return prev;
@@ -425,6 +432,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
     const conv = conversations.find((c) => c.id === id);
     if (conv && agent) {
       setCurrentConversation(conv);
+      currentConversationIdRef.current = conv.id;
       await loadMessages(conv.conversation, agent);
       // No need to restart stream - global stream is already running
     }
@@ -445,6 +453,7 @@ export const useXMTP = (options: UseXMTPOptions): UseXMTPReturn => {
     if (conv) {
       const convInfo = await toConversationInfo(conv, agent.address);
       setCurrentConversation(convInfo);
+      currentConversationIdRef.current = convInfo.id;
 
       // Update conversations list
       const exists = conversations.find((c) => c.id === convInfo.id);
